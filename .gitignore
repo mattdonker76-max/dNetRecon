@@ -54,3 +54,6 @@ Desktop.ini
 # ---- Local secrets / machine-specific config ----
 appsettings.*.Local.json
 *.local.json
+
+# ---- Local reference material that must never be published (e.g. filled eMASS exports) ----
+local-only/
