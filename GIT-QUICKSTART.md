@@ -19,7 +19,7 @@ Tell git who you are (only needed once ever, globally):
 
 ```
 git config --global user.name  "Matt Donker"
-git config --global user.email "mattdonker76@gmail.com"
+git config --global user.email "info@donkercw.com"
 ```
 
 ---
