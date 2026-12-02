@@ -161,3 +161,34 @@ don't build them.
   changes are always recoverable.
 - When something in this brief conflicts with the schema doc, the **schema doc wins** for
   data-model questions; ask before diverging on architecture.
+
+---
+
+## 9. Decisions made in milestone 1 (2026-12-02)
+
+Recorded so they are not relitigated by accident. Ask Matt before reversing any of them.
+
+- **Product name: dNetRecon** (exe `dNetRecon.exe`); code projects stay `NetRecon.*`.
+- **Built-in ping/ARP sweep added as an ingest source** (`NetRecon.Ingest/Sweep`), recorded as
+  `source_type = 'arp'`, so the app discovers devices with one click before nmap is installed.
+  Guard rails are deliberately not configurable: attached networks only, RFC 1918 only, at most
+  a /22 (larger is narrowed to this PC's /24), TCP connect only, never elevates. Reverse-DNS
+  names are recorded with `source_type = 'dns'` so naming authority ranks them correctly.
+- **`merge_log.action` extended** beyond merge / split / manual_override with `create`, `attach`
+  and `ambiguous`, so every identity decision is auditable, not only merges. `merge_log` also
+  carries `scan_run_id`.
+- **IP-only matches are allowed but logged as weak.** "Never merge on IP alone" is enforced as:
+  a candidate is rejected whenever its hardware identifiers (serial, asset tag, MAC) contradict
+  the sighting's. An IP or hostname match is accepted only with no contradiction, and the
+  merge_log rationale says "Weak match". Without this, every routed nmap scan (which sees no
+  MACs) would duplicate every device.
+- **Ambiguous matches** (several devices at the same precedence) attach to the oldest device and
+  log `ambiguous` with the others in `merged_device_id` for analyst review.
+- **`network` is free text, not an enum.** NIPR / SIPR / DREN / COMPASS / MissionNet are the
+  expected values, but home and lab use need others (the default is `LOCAL`).
+- **Open ports:** from the latest nmap run when one exists, else the latest run that recorded
+  ports. The sweep records only open ports; a 700 ms connect timeout is not evidence of closed.
+- **Data access:** plain `Microsoft.Data.Sqlite` with explicit SQL (no Dapper/EF yet).
+- **MAC vendors:** the IEEE `oui.csv` is downloaded on request into the data folder, not shipped.
+- **Raw artifacts:** imported XML is copied into `data/artifacts/`; sweep results are written as
+  JSON there. Both are hashed (SHA-256) into `scan_run`.

@@ -3,10 +3,296 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+        xmlns:vm="clr-namespace:NetRecon.App.ViewModels"
         xmlns:local="clr-namespace:NetRecon.App"
         mc:Ignorable="d"
-        Title="MainWindow" Height="450" Width="800">
-    <Grid>
+        d:DataContext="{d:DesignInstance vm:MainViewModel}"
+        Title="dNetRecon" Icon="Assets/AppIcon.ico"
+        Width="1440" Height="880" MinWidth="1000" MinHeight="600"
+        WindowStartupLocation="CenterScreen"
+        Background="{StaticResource WindowBrush}"
+        Foreground="{StaticResource TextPrimaryBrush}"
+        FontFamily="Segoe UI" TextOptions.TextFormattingMode="Display">
 
+    <Window.Resources>
+        <BooleanToVisibilityConverter x:Key="BoolToVis" />
+        <local:InverseBoolConverter x:Key="InverseBool" />
+        <local:InverseBoolToVisibilityConverter x:Key="InverseBoolToVis" />
+        <local:NullToVisibilityConverter x:Key="NullToVis" />
+        <local:NullToVisibilityConverter x:Key="NotNullToVis" Invert="True" />
+    </Window.Resources>
+
+    <Grid Margin="20,16,20,0">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />  <!-- header -->
+            <RowDefinition Height="Auto" />  <!-- toolbar -->
+            <RowDefinition Height="Auto" />  <!-- banners -->
+            <RowDefinition Height="Auto" />  <!-- stats -->
+            <RowDefinition Height="*" />     <!-- grid + detail -->
+            <RowDefinition Height="Auto" />  <!-- status bar -->
+        </Grid.RowDefinitions>
+
+        <!-- ===== Header ===== -->
+        <Grid Grid.Row="0" Margin="0,0,0,14">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <Image Source="Assets/NavMark.png" Width="34" Height="34" Margin="0,0,12,0" VerticalAlignment="Center" />
+            <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                <TextBlock Text="dNetRecon" Style="{StaticResource TitleText}" />
+                <TextBlock Text="Network discovery and device correlation" Style="{StaticResource SubtitleText}" />
+            </StackPanel>
+            <StackPanel Grid.Column="2" VerticalAlignment="Center">
+                <TextBlock Text="NETWORK / ENCLAVE" Style="{StaticResource LabelText}" />
+                <TextBox Width="170" Text="{Binding NetworkLabel, UpdateSourceTrigger=LostFocus}"
+                         ToolTip="Scans are recorded under this label, and devices are never merged across labels (e.g. NIPR, DREN, LAB, HOME). Press Tab to apply." />
+            </StackPanel>
+        </Grid>
+
+        <!-- ===== Toolbar ===== -->
+        <Border Grid.Row="1" Style="{StaticResource Panel}" Padding="14,12">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+
+                <StackPanel Orientation="Horizontal">
+                    <StackPanel>
+                        <TextBlock Text="LOCAL NETWORK" Style="{StaticResource LabelText}" />
+                        <StackPanel Orientation="Horizontal">
+                            <ComboBox Width="300" ItemsSource="{Binding LocalNetworks}"
+                                      SelectedItem="{Binding SelectedLocalNetwork}" IsEnabled="{Binding IsBusy, Converter={StaticResource InverseBool}}">
+                                <ComboBox.ItemTemplate>
+                                    <DataTemplate>
+                                        <TextBlock Text="{Binding Display}" />
+                                    </DataTemplate>
+                                </ComboBox.ItemTemplate>
+                            </ComboBox>
+                            <Button Content="&#x21BB;" Padding="9,5" Margin="4,0,0,0" Command="{Binding RefreshNetworksCommand}"
+                                    ToolTip="Re-detect connected networks" />
+                        </StackPanel>
+                        <TextBlock Text="{Binding SweepNote}" Style="{StaticResource SubtitleText}" Margin="0,4,0,0" />
+                    </StackPanel>
+
+                    <StackPanel Orientation="Horizontal" VerticalAlignment="Top" Margin="16,17,0,0">
+                        <Button Content="Quick scan" Style="{StaticResource PrimaryButton}" Command="{Binding QuickScanCommand}"
+                                ToolTip="Ping and ARP sweep of the selected network, with reverse DNS and a check of common ports. No install or admin rights needed." />
+                        <Button Content="nmap scan" Margin="8,0,0,0" Command="{Binding NmapScanCommand}"
+                                ToolTip="Run nmap (top 100 ports, service detection) against the selected network and import the results." />
+                        <Button Content="Import nmap XML..." Margin="8,0,0,0" Command="{Binding ImportNmapCommand}"
+                                ToolTip="Import results from nmap -oX, from this or any other machine." />
+                        <Button Content="Cancel" Margin="8,0,0,0" Command="{Binding CancelCommand}"
+                                Visibility="{Binding IsBusy, Converter={StaticResource BoolToVis}}" />
+                        <CheckBox Content="Check common ports" Margin="16,0,0,0" IsChecked="{Binding CheckPorts}"
+                                  ToolTip="Quick scan also tries a TCP connection to 24 common ports on each device found." />
+                    </StackPanel>
+                </StackPanel>
+
+                <StackPanel Grid.Column="2" VerticalAlignment="Top">
+                    <TextBlock Text="SEARCH" Style="{StaticResource LabelText}" />
+                    <TextBox Width="240" Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged}"
+                             ToolTip="Filter by IP, hostname, FQDN, MAC or vendor" />
+                </StackPanel>
+            </Grid>
+        </Border>
+
+        <!-- ===== Banners and progress ===== -->
+        <StackPanel Grid.Row="2" Margin="0,8,0,0">
+            <ProgressBar Visibility="{Binding IsBusy, Converter={StaticResource BoolToVis}}"
+                         Value="{Binding ProgressValue}" Maximum="{Binding ProgressMaximum}"
+                         IsIndeterminate="{Binding ProgressIndeterminate}" Margin="0,0,0,8" />
+
+            <Border Background="{StaticResource PanelBrush}" BorderBrush="{StaticResource WarningBrush}" BorderThickness="3,0,0,0"
+                    Padding="12,7" Margin="0,0,0,6"
+                    Visibility="{Binding NmapAvailable, Converter={StaticResource InverseBoolToVis}}">
+                <StackPanel Orientation="Horizontal">
+                    <TextBlock Text="{Binding NmapStatusText}" Foreground="{StaticResource TextSecondaryBrush}" VerticalAlignment="Center" FontSize="12" />
+                    <Button Content="Locate nmap.exe..." Style="{StaticResource LinkButton}" Margin="8,0,0,0" Command="{Binding SetNmapPathCommand}" />
+                </StackPanel>
+            </Border>
+
+            <Border Background="{StaticResource PanelBrush}" BorderBrush="{StaticResource InfoBrush}" BorderThickness="3,0,0,0"
+                    Padding="12,7" Margin="0,0,0,6"
+                    Visibility="{Binding VendorListMissing, Converter={StaticResource BoolToVis}}">
+                <StackPanel Orientation="Horizontal">
+                    <TextBlock Text="Device manufacturers are not shown yet. Download the IEEE MAC vendor list (about 4 MB, one time) to identify them."
+                               Foreground="{StaticResource TextSecondaryBrush}" VerticalAlignment="Center" FontSize="12" />
+                    <Button Content="Download vendor list" Style="{StaticResource LinkButton}" Margin="8,0,0,0" Command="{Binding DownloadVendorsCommand}" />
+                </StackPanel>
+            </Border>
+        </StackPanel>
+
+        <!-- ===== Stats ===== -->
+        <StackPanel Grid.Row="3" Orientation="Horizontal" Margin="0,6,0,12">
+            <Border Style="{StaticResource StatCard}">
+                <StackPanel>
+                    <TextBlock Text="{Binding TotalDevices}" Style="{StaticResource StatValue}" />
+                    <TextBlock Text="DEVICES" Style="{StaticResource StatLabel}" />
+                </StackPanel>
+            </Border>
+            <Border Style="{StaticResource StatCard}">
+                <StackPanel>
+                    <TextBlock Text="{Binding ActiveDevices}" Style="{StaticResource StatValue}" />
+                    <TextBlock Text="ACTIVE (30 DAYS)" Style="{StaticResource StatLabel}" />
+                </StackPanel>
+            </Border>
+            <Border Style="{StaticResource StatCard}">
+                <StackPanel>
+                    <TextBlock Text="{Binding StaleDevices}" Style="{StaticResource StatValue}" Foreground="{StaticResource WarningBrush}" />
+                    <TextBlock Text="STALE" Style="{StaticResource StatLabel}" />
+                </StackPanel>
+            </Border>
+            <Border Style="{StaticResource StatCard}">
+                <StackPanel>
+                    <TextBlock Text="{Binding DevicesWithOpenPorts}" Style="{StaticResource StatValue}" />
+                    <TextBlock Text="WITH OPEN PORTS" Style="{StaticResource StatLabel}" />
+                </StackPanel>
+            </Border>
+        </StackPanel>
+
+        <!-- ===== Device grid + detail pane ===== -->
+        <Grid Grid.Row="4">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" MinWidth="500" />
+                <ColumnDefinition Width="8" />
+                <ColumnDefinition Width="440" MinWidth="320" />
+            </Grid.ColumnDefinitions>
+
+            <DataGrid ItemsSource="{Binding DevicesView}" SelectedItem="{Binding SelectedDevice}">
+                <DataGrid.Columns>
+                    <DataGridTextColumn Header="IP ADDRESS" Binding="{Binding Ip}" SortMemberPath="IpSortKey" Width="115" />
+                    <DataGridTextColumn Header="HOSTNAME" Binding="{Binding Name}" Width="1.1*" />
+                    <DataGridTextColumn Header="MAC" Binding="{Binding Mac}" Width="150" FontFamily="Consolas" />
+                    <DataGridTextColumn Header="VENDOR" Binding="{Binding Vendor}" Width="1.2*" />
+                    <DataGridTextColumn Header="ROLE" Binding="{Binding Role}" Width="95" />
+                    <DataGridTemplateColumn Header="STATUS" SortMemberPath="Status" Width="75">
+                        <DataGridTemplateColumn.CellTemplate>
+                            <DataTemplate>
+                                <TextBlock x:Name="StatusText" Text="{Binding Status}" Foreground="{StaticResource SuccessBrush}" VerticalAlignment="Center" />
+                                <DataTemplate.Triggers>
+                                    <DataTrigger Binding="{Binding Status}" Value="stale">
+                                        <Setter TargetName="StatusText" Property="Foreground" Value="{StaticResource WarningBrush}" />
+                                    </DataTrigger>
+                                    <DataTrigger Binding="{Binding Status}" Value="retired">
+                                        <Setter TargetName="StatusText" Property="Foreground" Value="{StaticResource TextDimBrush}" />
+                                    </DataTrigger>
+                                </DataTemplate.Triggers>
+                            </DataTemplate>
+                        </DataGridTemplateColumn.CellTemplate>
+                    </DataGridTemplateColumn>
+                    <DataGridTextColumn Header="PORTS" Binding="{Binding OpenPorts}" Width="60" />
+                    <DataGridTextColumn Header="FIRST SEEN" Binding="{Binding FirstSeen}" SortMemberPath="FirstSeenSort" Width="120" />
+                    <DataGridTextColumn Header="LAST SEEN" Binding="{Binding LastSeen}" SortMemberPath="LastSeenSort" Width="120" />
+                </DataGrid.Columns>
+            </DataGrid>
+
+            <GridSplitter Grid.Column="1" Width="8" HorizontalAlignment="Stretch" ResizeBehavior="PreviousAndNext" />
+
+            <!-- Detail pane -->
+            <Border Grid.Column="2" Style="{StaticResource Panel}" Padding="16">
+                <Grid>
+                    <TextBlock Text="Select a device to see its ports, identifiers, observations and the reconciliation decisions behind it."
+                               TextWrapping="Wrap" Foreground="{StaticResource TextMutedBrush}" FontSize="12.5"
+                               Visibility="{Binding Detail, Converter={StaticResource NullToVis}}" />
+
+                    <Grid DataContext="{Binding Detail}" Visibility="{Binding Converter={StaticResource NotNullToVis}}">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="*" />
+                        </Grid.RowDefinitions>
+
+                        <StackPanel>
+                            <TextBlock Text="{Binding Title}" FontSize="18" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                            <TextBlock Text="{Binding Subtitle}" Style="{StaticResource SubtitleText}" Margin="0,2,0,10" />
+                        </StackPanel>
+
+                        <ItemsControl Grid.Row="1" ItemsSource="{Binding Facts}" Margin="0,0,0,12">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="90" />
+                                            <ColumnDefinition Width="*" />
+                                        </Grid.ColumnDefinitions>
+                                        <TextBlock Text="{Binding Label}" Style="{StaticResource FactLabel}" />
+                                        <TextBlock Grid.Column="1" Text="{Binding Value}" Style="{StaticResource FactValue}" />
+                                    </Grid>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+
+                        <TabControl Grid.Row="2">
+                            <TabItem Header="{Binding PortsHeader}">
+                                <DataGrid ItemsSource="{Binding Ports}" RowHeight="26">
+                                    <DataGrid.Columns>
+                                        <DataGridTextColumn Header="PORT" Binding="{Binding Port}" Width="75" />
+                                        <DataGridTextColumn Header="STATE" Binding="{Binding State}" Width="65" />
+                                        <DataGridTextColumn Header="SERVICE" Binding="{Binding Service}" Width="100" />
+                                        <DataGridTextColumn Header="PRODUCT" Binding="{Binding Detail}" Width="*" />
+                                    </DataGrid.Columns>
+                                </DataGrid>
+                            </TabItem>
+                            <TabItem Header="Identifiers">
+                                <DataGrid ItemsSource="{Binding Identifiers}" RowHeight="26">
+                                    <DataGrid.Columns>
+                                        <DataGridTextColumn Header="TYPE" Binding="{Binding Type}" Width="70" />
+                                        <DataGridTextColumn Header="VALUE" Binding="{Binding Value}" Width="*" />
+                                        <DataGridTextColumn Header="SOURCE" Binding="{Binding Source}" Width="60" />
+                                        <DataGridTextColumn Header="LAST SEEN" Binding="{Binding LastSeen}" Width="110" />
+                                    </DataGrid.Columns>
+                                </DataGrid>
+                            </TabItem>
+                            <TabItem Header="Observations">
+                                <DataGrid ItemsSource="{Binding Observations}" RowHeight="26">
+                                    <DataGrid.Columns>
+                                        <DataGridTextColumn Header="WHEN" Binding="{Binding When}" Width="110" />
+                                        <DataGridTextColumn Header="ATTRIBUTE" Binding="{Binding Attribute}" Width="95" />
+                                        <DataGridTextColumn Header="VALUE" Binding="{Binding Value}" Width="*" />
+                                        <DataGridTextColumn Header="SOURCE" Binding="{Binding Source}" Width="60" />
+                                    </DataGrid.Columns>
+                                </DataGrid>
+                            </TabItem>
+                            <TabItem Header="Decisions">
+                                <DataGrid ItemsSource="{Binding Decisions}" RowHeight="26">
+                                    <DataGrid.Columns>
+                                        <DataGridTextColumn Header="WHEN" Binding="{Binding When}" Width="110" />
+                                        <DataGridTextColumn Header="ACTION" Binding="{Binding Action}" Width="75" />
+                                        <DataGridTextColumn Header="RATIONALE" Binding="{Binding Rationale}" Width="*" />
+                                    </DataGrid.Columns>
+                                </DataGrid>
+                            </TabItem>
+                            <TabItem Header="Scans">
+                                <DataGrid ItemsSource="{Binding History}" RowHeight="26">
+                                    <DataGrid.Columns>
+                                        <DataGridTextColumn Header="WHEN" Binding="{Binding When}" Width="110" />
+                                        <DataGridTextColumn Header="SOURCE" Binding="{Binding Source}" Width="60" />
+                                        <DataGridTextColumn Header="TOOL" Binding="{Binding Tool}" Width="*" />
+                                        <DataGridTextColumn Header="SCOPE" Binding="{Binding Scope}" Width="110" />
+                                    </DataGrid.Columns>
+                                </DataGrid>
+                            </TabItem>
+                        </TabControl>
+                    </Grid>
+                </Grid>
+            </Border>
+        </Grid>
+
+        <!-- ===== Status bar ===== -->
+        <Grid Grid.Row="5" Margin="0,10,0,10">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <TextBlock Text="{Binding StatusText}" Foreground="{StaticResource TextSecondaryBrush}" FontSize="12" TextTrimming="CharacterEllipsis" />
+            <StackPanel Grid.Column="1" Orientation="Horizontal">
+                <TextBlock Text="{Binding DataFolderText}" Foreground="{StaticResource TextDimBrush}" FontSize="11.5" VerticalAlignment="Center" />
+                <Button Content="Open" Style="{StaticResource LinkButton}" FontSize="11.5" Command="{Binding OpenDataFolderCommand}" />
+            </StackPanel>
+        </Grid>
     </Grid>
 </Window>
