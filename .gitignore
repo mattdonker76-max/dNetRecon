@@ -1,0 +1,56 @@
+# ---- .NET build output ----
+bin/
+obj/
+out/
+publish/
+[Dd]ebug/
+[Rr]elease/
+x64/
+x86/
+[Ww][Ii][Nn]32/
+*.dll
+*.exe
+*.pdb
+
+# ---- Visual Studio / Rider / VS Code ----
+.vs/
+.vscode/
+.idea/
+*.user
+*.suo
+*.userosscache
+*.sln.docstates
+*.rsuser
+
+# ---- NuGet ----
+*.nupkg
+*.snupkg
+packages/
+project.lock.json
+project.fragment.lock.json
+artifacts/
+
+# ---- Test results ----
+[Tt]est[Rr]esult*/
+*.trx
+*.coverage
+*.coveragexml
+coverage/
+
+# ---- App runtime data (portable mode stores DB + logs next to the exe) ----
+# Never commit scanned network data or logs — they can contain sensitive host info.
+data/
+*.db
+*.db-shm
+*.db-wal
+*.sqlite
+*.log
+
+# ---- OS cruft ----
+Thumbs.db
+Desktop.ini
+.DS_Store
+
+# ---- Local secrets / machine-specific config ----
+appsettings.*.Local.json
+*.local.json

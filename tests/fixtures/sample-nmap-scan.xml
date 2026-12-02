@@ -1,0 +1,101 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE nmaprun>
+<?xml-stylesheet href="file:///usr/bin/../share/nmap/nmap.xsl" type="text/xsl"?>
+<!-- Sample nmap -oX fixture for NetRecon.Ingest parser tests.
+     Intentionally varied: a fully-detailed host, a host with MAC/vendor but no
+     hostname, a host that is DOWN (parser should skip it), and a host with a
+     filtered port and no OS match. Keep this file valid XML. -->
+<nmaprun scanner="nmap" args="nmap -sS -sV -O -oX sample-nmap-scan.xml 10.10.20.0/24" start="1755000000" startstr="Wed Aug 12 09:00:00 2026" version="7.94" xmloutputversion="1.05">
+  <scaninfo type="syn" protocol="tcp" numservices="1000" services="1-1024"/>
+  <verbose level="0"/>
+  <debugging level="0"/>
+
+  <!-- Host 1: full detail — hostname, MAC+vendor, OS match, several services -->
+  <host starttime="1755000001" endtime="1755000120">
+    <status state="up" reason="arp-response" reason_ttl="0"/>
+    <address addr="10.10.20.11" addrtype="ipv4"/>
+    <address addr="00:1C:14:2A:3B:4C" addrtype="mac" vendor="VMware"/>
+    <hostnames>
+      <hostname name="dc01.range.local" type="PTR"/>
+    </hostnames>
+    <ports>
+      <port protocol="tcp" portid="53">
+        <state state="open" reason="syn-ack" reason_ttl="128"/>
+        <service name="domain" product="Simple DNS Plus" method="probed" conf="10"/>
+      </port>
+      <port protocol="tcp" portid="88">
+        <state state="open" reason="syn-ack" reason_ttl="128"/>
+        <service name="kerberos-sec" product="Microsoft Windows Kerberos" method="probed" conf="10"/>
+      </port>
+      <port protocol="tcp" portid="389">
+        <state state="open" reason="syn-ack" reason_ttl="128"/>
+        <service name="ldap" product="Microsoft Windows Active Directory LDAP" version="Domain: range.local" method="probed" conf="10"/>
+      </port>
+      <port protocol="tcp" portid="445">
+        <state state="open" reason="syn-ack" reason_ttl="128"/>
+        <service name="microsoft-ds" product="Microsoft Windows Server 2019 microsoft-ds" method="probed" conf="10"/>
+      </port>
+    </ports>
+    <os>
+      <osmatch name="Microsoft Windows Server 2019" accuracy="98" line="1234">
+        <osclass type="general purpose" vendor="Microsoft" osfamily="Windows" osgen="2019" accuracy="98">
+          <cpe>cpe:/o:microsoft:windows_server_2019</cpe>
+        </osclass>
+      </osmatch>
+    </os>
+  </host>
+
+  <!-- Host 2: MAC + vendor, NO hostname (tests hostname-null handling) -->
+  <host starttime="1755000002" endtime="1755000090">
+    <status state="up" reason="arp-response" reason_ttl="0"/>
+    <address addr="10.10.20.24" addrtype="ipv4"/>
+    <address addr="B8:27:EB:11:22:33" addrtype="mac" vendor="Raspberry Pi Foundation"/>
+    <hostnames>
+    </hostnames>
+    <ports>
+      <port protocol="tcp" portid="22">
+        <state state="open" reason="syn-ack" reason_ttl="64"/>
+        <service name="ssh" product="OpenSSH" version="8.4p1 Debian 5" method="probed" conf="10">
+          <cpe>cpe:/a:openbsd:openssh:8.4p1</cpe>
+        </service>
+      </port>
+      <port protocol="tcp" portid="80">
+        <state state="open" reason="syn-ack" reason_ttl="64"/>
+        <service name="http" product="nginx" version="1.18.0" method="probed" conf="10">
+          <cpe>cpe:/a:igor_sysoev:nginx:1.18.0</cpe>
+        </service>
+      </port>
+    </ports>
+  </host>
+
+  <!-- Host 3: workstation, one open + one filtered port, no OS match -->
+  <host starttime="1755000003" endtime="1755000075">
+    <status state="up" reason="syn-ack" reason_ttl="128"/>
+    <address addr="10.10.20.57" addrtype="ipv4"/>
+    <address addr="3C:52:82:AA:BB:CC" addrtype="mac" vendor="Dell"/>
+    <hostnames>
+      <hostname name="ws-057.range.local" type="PTR"/>
+    </hostnames>
+    <ports>
+      <port protocol="tcp" portid="3389">
+        <state state="open" reason="syn-ack" reason_ttl="128"/>
+        <service name="ms-wbt-server" product="Microsoft Terminal Services" method="probed" conf="10"/>
+      </port>
+      <port protocol="tcp" portid="135">
+        <state state="filtered" reason="no-response" reason_ttl="0"/>
+        <service name="msrpc" method="table" conf="3"/>
+      </port>
+    </ports>
+  </host>
+
+  <!-- Host 4: DOWN — parser must skip, must not create a device -->
+  <host>
+    <status state="down" reason="no-response" reason_ttl="0"/>
+    <address addr="10.10.20.99" addrtype="ipv4"/>
+  </host>
+
+  <runstats>
+    <finished time="1755000200" timestr="Wed Aug 12 09:03:20 2026" summary="Nmap done at Wed Aug 12 09:03:20 2026; 256 IP addresses (3 hosts up) scanned in 200.00 seconds" elapsed="200.00" exit="success"/>
+    <hosts up="3" down="253" total="256"/>
+  </runstats>
+</nmaprun>

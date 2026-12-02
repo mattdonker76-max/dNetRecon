@@ -1,0 +1,32 @@
+{
+  "$comment": "Place this at .claude/settings.json in the repo root. It lets Claude Code run the routine .NET / git / file operations for this project without stopping to ask, WITHOUT the full 'bypass everything' mode. Deny rules take precedence over allow. Adjust the allowlist as the project grows.",
+  "permissions": {
+    "defaultMode": "acceptEdits",
+    "allow": [
+      "Read",
+      "Edit",
+      "Write",
+      "Grep",
+      "Glob",
+      "Bash(dotnet:*)",
+      "Bash(git:*)",
+      "Bash(git status)",
+      "Bash(git add:*)",
+      "Bash(git commit:*)",
+      "Bash(git diff:*)",
+      "Bash(git log:*)",
+      "Bash(git checkout:*)",
+      "Bash(mkdir:*)",
+      "Bash(dir:*)",
+      "Bash(type:*)",
+      "Bash(where:*)",
+      "Bash(nmap:*)"
+    ],
+    "deny": [
+      "Bash(rm:*)",
+      "Bash(del:*)",
+      "Bash(git push:*)",
+      "Bash(rmdir:*)"
+    ]
+  }
+}

@@ -1,0 +1,163 @@
+# AGENTS.md — Network Recon Tool
+
+> Operating brief for Codex. Read this fully before writing code. The companion
+> file `network-recon-schema-design.md` (in this repo) is the **authoritative data-model
+> contract** — implement the schema exactly as specified there.
+
+---
+
+## 1. What this is
+
+A **Windows 11 native desktop application** that scans networks (nmap and other recon
+tools), correlates the results into a canonical device database, and produces
+GRC/RMF-grade evidence and eMASS-ready exports. It is a multi-source *correlation engine*,
+not a scan logger. The "why" and the full entity model live in
+`network-recon-schema-design.md` — do not invent a schema; follow that one.
+
+Author context: the maintainer is an RMF/ISSM practitioner. Terminology like ConMon,
+POA&M, ACAS/STIG, eMASS, and enclave (NIPR/SIPR/DREN/COMPASS/MissionNet) is used
+deliberately and correctly — preserve it.
+
+---
+
+## 2. Technology stack (fixed — do not substitute)
+
+| Concern | Choice | Rationale |
+|---|---|---|
+| Language / runtime | **C# / .NET 8** | Matches existing toolchain; single-file publish. |
+| UI framework | **WPF** | Native Win11 desktop; the only framework that publishes to a **truly portable single .exe**. (WinUI 3 is deferred to the installed version — it needs the Windows App SDK runtime and can't be a clean standalone exe.) |
+| Database | **SQLite** via `Microsoft.Data.Sqlite` | Embedded, zero-install, bundles into the single file. |
+| Data access | Lightweight — `Microsoft.Data.Sqlite` + Dapper, OR EF Core if migrations justify it. Prefer explicit SQL for the reconciliation queries. |
+| Logging | **Serilog** (file sink + rolling) | See §6. |
+| Excel export | **ClosedXML** | eMASS hardware-list xlsx. |
+| Nmap | Shell out to external `nmap.exe`, parse XML output | See §5. |
+
+Target framework: `net8.0-windows`. Platform: `win-x64` (add `win-arm64` later if needed).
+
+---
+
+## 3. Deliverable requirement: portable single .exe FIRST
+
+The **first-priority build target** is a portable application that runs from a single
+`.exe` with no installer and no external .NET runtime. Achieve this with a self-contained,
+single-file publish:
+
+```bash
+dotnet publish src/NetRecon.App/NetRecon.App.csproj `
+  -c Release -r win-x64 --self-contained true `
+  -p:PublishSingleFile=true `
+  -p:IncludeNativeLibrariesForSelfExtract=true `
+  -p:EnableCompressionInSingleFile=true
+```
+
+Requirements for portable mode:
+- The published `.exe` must run on a clean Windows 11 box with **no .NET installed**.
+- The SQLite native library must be embedded (`IncludeNativeLibrariesForSelfExtract`).
+- **Portable data location:** by default, store the database and logs in a `data/`
+  folder **next to the .exe**, not in `%APPDATA%`. Detect portable vs installed mode
+  via a config flag or presence of a marker file. (The later installed version will use
+  `%LOCALAPPDATA%\NetRecon\`.)
+- No hard-coded absolute paths. Everything relative to the exe location in portable mode.
+
+The **installed version comes later** — same codebase, add a WiX or Inno Setup / MSIX
+installer and switch the data path to `%LOCALAPPDATA%`. Do not fork the code for it;
+gate behavior on a runtime "deployment mode" setting.
+
+---
+
+## 4. Architecture — three decoupled layers
+
+Mirror the layering in the schema doc so logic stays UI-independent and testable:
+
+```
+src/
+  NetRecon.Core/        # data model, SQLite access, reconciliation engine, export mapping
+  NetRecon.Ingest/      # one parser per source_type (nmap, arp/scapy, nessus/acas, ad/dns/dhcp)
+  NetRecon.App/         # WPF UI (MVVM) — talks ONLY to Core via services
+  NetRecon.Tests/       # xUnit — parsers + reconciliation logic
+```
+
+- **Core** and **Ingest** must have **zero UI dependencies** — they're the language-agnostic
+  contract and must stay pure so logic is unit-testable and portable.
+- Ingest parsers each emit the same normalized structure:
+  `(identifiers[], observations[], ports[], vulns[], networkContext)`.
+- UI is **MVVM** (WPF), binding to view-models that call Core services. No business logic
+  in code-behind.
+- Reconciliation (identifier precedence, current-best projection, merge logging) lives in
+  Core and is covered by unit tests — it's the highest-risk logic in the app.
+
+---
+
+## 5. Nmap and external tools
+
+- Nmap is an **external dependency**, invoked as `nmap.exe`; do not bundle it (licensing +
+  size). On startup, detect nmap: check PATH, common install dirs, and a user-configurable
+  path setting.
+- If nmap is missing, **do not crash** — surface a clear, friendly message telling the user
+  to install nmap or set its path, and disable active-scan features until resolved.
+- Run scans with XML output (`-oX`) and parse the XML. Never scrape stdout text.
+- Long scans run on a background thread/task with cancellation and progress reporting to
+  the UI — never block the WPF dispatcher.
+
+---
+
+## 6. Error handling & logging standard (treat as a hard requirement)
+
+Robust error handling is a first-class feature of this app, not an afterthought.
+
+- **No silent failures. No empty `catch {}` blocks.** Every catch either handles
+  meaningfully or logs + rethrows.
+- **Global handlers:** wire `AppDomain.UnhandledException`,
+  `Application.DispatcherUnhandledException`, and `TaskScheduler.UnobservedTaskException`
+  to Serilog + a friendly error dialog. The app should never die with a raw stack trace.
+- **Ingest is fault-tolerant per record:** when parsing a scan, a single malformed host
+  must not abort the whole import. Wrap per-host parsing, log the failure with context
+  (scan_run id, host, source file), and continue. Report a summary ("imported 240 hosts,
+  3 skipped — see log").
+- **Serilog** to a rolling file in the data folder (`data/logs/netrecon-.log`, daily
+  rolling) plus a debug console sink in Debug builds. Log scan_run start/finish, record
+  counts, reconciliation merges, and all exceptions with structured context.
+- **User-facing errors are actionable:** say what failed and what to do, not "an error
+  occurred." Distinguish expected conditions (nmap missing, file locked, empty scan) from
+  unexpected bugs.
+- Validate all external input (scan files, user paths) before use.
+
+---
+
+## 7. First milestone (build this first, in order)
+
+1. Solution + project scaffold (§4 structure), git-init if not already, `.gitignore` for
+   .NET.
+2. **Core:** SQLite schema creation/migration implementing `network-recon-schema-design.md`
+   (device, scan_run, identifier, observation, port_service, vulnerability,
+   network_context, merge_log). Include the `authorized_baseline` table for rogue-device
+   detection.
+3. **Ingest:** nmap XML parser → normalized structure. Unit-tested against a sample nmap
+   `-oX` file (create a fixture).
+4. **Core:** reconciliation engine v1 — identifier precedence (serial > mac > fqdn >
+   hostname > ip), attach-or-create device, write merge_log. Unit-tested.
+5. **App:** minimal WPF window — import an nmap XML file, run reconciliation, show the
+   device list in a grid with last_seen / status / best_ip / best_hostname / open-port
+   count. Detail pane showing a device's observations and ports.
+6. **Publish** the portable single-file exe (§3) and confirm it runs on a clean profile.
+
+Stop and summarize after the milestone runs end-to-end. Do not build the full multi-source
+pipeline or eMASS export until the nmap → reconcile → view loop is proven.
+
+**Milestone 2 (after milestone 1 is confirmed):** implement the full device list view per
+schema doc §7 — subnet grouping with numeric IP sort, sortable columns, search, the
+freshness window (fresh/stale/missing computed in Core), scan-over-scan delta, and the
+rogue/baseline column + filter. §7.5 items are explicitly deferred; design for them,
+don't build them.
+
+---
+
+## 8. Conventions
+
+- Nullable reference types **on**; treat warnings as errors in Core/Ingest.
+- Async for all I/O; cancellation tokens on scans and imports.
+- Keep the DDL SQLite-clean but portable in spirit (UUIDs as TEXT, ISO-8601 timestamps).
+- Commit in small, working increments with clear messages. The workspace is git-tracked so
+  changes are always recoverable.
+- When something in this brief conflicts with the schema doc, the **schema doc wins** for
+  data-model questions; ask before diverging on architecture.
