@@ -12,6 +12,7 @@ namespace NetRecon.App;
 public partial class App : Application
 {
     private Database? _db;
+    private SingleInstance? _instance;
 
     protected override void OnStartup(StartupEventArgs e)
     {
@@ -30,6 +31,14 @@ public partial class App : Application
                 "Move dNetRecon.exe to a folder you can write to (for example Documents or a USB drive) and start it again.",
                 "dNetRecon cannot start", MessageBoxButton.OK, MessageBoxImage.Error);
             Shutdown(1);
+            return;
+        }
+
+        // One copy per data folder: a second launch brings the first window forward.
+        _instance = SingleInstance.TryAcquire(location.Root, () => SingleInstance.BringForward(MainWindow));
+        if (_instance is null)
+        {
+            Shutdown(0);
             return;
         }
 
@@ -94,6 +103,7 @@ public partial class App : Application
     {
         Log.Information("dNetRecon exiting");
         _db?.Dispose();
+        _instance?.Dispose();
         Log.CloseAndFlush();
         base.OnExit(e);
     }
