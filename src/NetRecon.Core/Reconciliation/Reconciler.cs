@@ -210,6 +210,18 @@ public sealed class Reconciler
                 ("$attr", o.Attribute), ("$val", o.Value), ("$conf", o.Confidence));
         }
 
+        // The address and MAC this sighting carried, per scan: identifiers only keep the
+        // latest, and scan comparison needs to know what each scan saw.
+        foreach (var id in ids.Where(i => i.IdType is IdType.Ipv4 or IdType.Mac).DistinctBy(i => (i.IdType, i.Value)))
+        {
+            _db.Execute("""
+                INSERT INTO observation (observation_id, scan_run_id, device_id, observed_at, attribute, value, confidence)
+                VALUES ($id, $run, $dev, $at, $attr, $val, $conf)
+                """, tx,
+                ("$id", Database.NewId()), ("$run", runId), ("$dev", deviceId), ("$at", at),
+                ("$attr", id.IdType == IdType.Ipv4 ? Attr.Ipv4 : Attr.Mac), ("$val", id.Value), ("$conf", id.Confidence));
+        }
+
         foreach (var p in host.Ports)
         {
             _db.Execute("""

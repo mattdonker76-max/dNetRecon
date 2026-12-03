@@ -15,7 +15,7 @@ namespace NetRecon.Core.Data;
 public sealed class Database : IDisposable
 {
     /// <summary>Bumped whenever a migration step is added to <see cref="Migrate"/>.</summary>
-    public const int SchemaVersion = 2;
+    public const int SchemaVersion = 3;
 
     public SqliteConnection Connection { get; }
 
@@ -62,6 +62,8 @@ public sealed class Database : IDisposable
             Exec(Connection, SchemaV1, tx);
         if (version < 2)
             Exec(Connection, SchemaV2, tx);
+        if (version < 3)
+            Exec(Connection, SchemaV3, tx);
         Exec(Connection, $"PRAGMA user_version = {SchemaVersion};", tx);
         tx.Commit();
     }
@@ -273,6 +275,27 @@ public sealed class Database : IDisposable
             d.last_seen         AS last_seen
         FROM device d
         WHERE d.status NOT IN ('retired','decommissioned');
+        """;
+
+    /// <summary>
+    /// v3: who added each approved-list entry, and an append-only log of every
+    /// approval and removal (CM-8(3) evidence).
+    /// </summary>
+    internal const string SchemaV3 = """
+        ALTER TABLE authorized_baseline ADD COLUMN added_by TEXT;
+
+        CREATE TABLE baseline_log (
+            log_id      TEXT PRIMARY KEY,
+            network     TEXT NOT NULL,
+            action      TEXT NOT NULL CHECK (action IN ('add','remove')),
+            id_type     TEXT NOT NULL,
+            value       TEXT NOT NULL,
+            label       TEXT,
+            source      TEXT,
+            changed_by  TEXT,
+            changed_at  TEXT NOT NULL
+        );
+        CREATE INDEX ix_baseline_log_network ON baseline_log(network, changed_at);
         """;
 
     /// <summary>

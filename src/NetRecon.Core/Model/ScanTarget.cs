@@ -71,7 +71,7 @@ public sealed class ScanTarget
         var specs = new List<string>();
         foreach (var token in tokens)
         {
-            if (!TryParseSpec(token, out var first, out var last, out var canonical, out error))
+            if (!TryParseSpec(token, enforceSize: true, out var first, out var last, out var canonical, out error))
                 return false;
 
             if ((long)last - first + 1 + set.Count > maxAddresses)
@@ -98,7 +98,36 @@ public sealed class ScanTarget
         return true;
     }
 
-    private static bool TryParseSpec(string token, out uint first, out uint last, out string canonical, out string error)
+    /// <summary>
+    /// The address ranges a recorded target_scope covers, without size limits or
+    /// refusals: used to decide which scans covered a device. False when the
+    /// scope is not plain addresses (hostnames, an input file).
+    /// </summary>
+    public static bool TryGetRanges(string? scope, out IReadOnlyList<(uint First, uint Last)> ranges)
+    {
+        var list = new List<(uint, uint)>();
+        ranges = list;
+        var tokens = (scope ?? "").Split([',', ';', ' ', '\t', '\r', '\n'], StringSplitOptions.RemoveEmptyEntries);
+        if (tokens.Length == 0)
+            return false;
+        foreach (var token in tokens)
+        {
+            if (!TryParseSpec(token, enforceSize: false, out var first, out var last, out _, out _))
+                return false;
+            list.Add((first, last));
+        }
+        return true;
+    }
+
+    public static bool Covers(IReadOnlyList<(uint First, uint Last)> ranges, IPAddress address)
+    {
+        if (address.AddressFamily != AddressFamily.InterNetwork)
+            return false;
+        var a = Ipv4Network.ToUInt(address);
+        return ranges.Any(r => a >= r.First && a <= r.Last);
+    }
+
+    private static bool TryParseSpec(string token, bool enforceSize, out uint first, out uint last, out string canonical, out string error)
     {
         first = last = 0;
         canonical = token;
@@ -111,14 +140,14 @@ public sealed class ScanTarget
                 error = $"\"{token}\" is not a valid network. Use the form 10.20.0.0/24.";
                 return false;
             }
-            if (net.PrefixLength < 16)
+            if (enforceSize && net.PrefixLength < 16)
             {
                 error = $"{net} is too large. Use /16 or smaller.";
                 return false;
             }
-            var hosts = net.Hosts().ToList();
-            first = Ipv4Network.ToUInt(hosts[0]);
-            last = Ipv4Network.ToUInt(hosts[^1]);
+            // Usable hosts only (network and broadcast excluded), as nmap does.
+            first = net.PrefixLength >= 31 ? net.NetworkAddress : net.NetworkAddress + 1;
+            last = net.PrefixLength >= 31 ? net.Broadcast : net.Broadcast - 1;
             canonical = net.ToString();
             return true;
         }

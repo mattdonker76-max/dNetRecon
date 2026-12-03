@@ -120,7 +120,7 @@ public class SchemaMigrationTests
             }
 
             using var db = Database.Open(path);
-            Assert.Equal(2L, db.Scalar("PRAGMA user_version"));
+            Assert.Equal((long)Database.SchemaVersion, db.Scalar("PRAGMA user_version"));
             Assert.Equal("10.0.0.5", db.Scalar("SELECT best_primary_ip FROM device WHERE device_id = 'd1'"));
             Assert.Equal(0L, db.Scalar("SELECT COUNT(*) FROM export_log"));
             Assert.Equal("10.0.0.5", db.Scalar("SELECT asset_name FROM export_mapping WHERE device_id = 'd1'"));

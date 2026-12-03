@@ -98,4 +98,10 @@ public static class Attr
     public const string DiscoveredBy = "discovered_by";
     public const string IsGateway = "is_gateway";
     public const string IsThisHost = "is_this_host";
+
+    /// <summary>The IPv4 address a device answered on in one scan (recorded per scan so scans can be compared).</summary>
+    public const string Ipv4 = "ipv4";
+
+    /// <summary>The MAC address seen in one scan.</summary>
+    public const string Mac = "mac";
 }
