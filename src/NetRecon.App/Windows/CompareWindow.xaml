@@ -1,0 +1,86 @@
+<Window x:Class="NetRecon.App.Windows.CompareWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+        xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+        xmlns:vm="clr-namespace:NetRecon.App.ViewModels"
+        mc:Ignorable="d"
+        d:DataContext="{d:DesignInstance vm:CompareViewModel}"
+        Title="Compare scans" Icon="/Assets/AppIcon.ico"
+        Width="1000" Height="700" MinWidth="700" MinHeight="420" ShowInTaskbar="False"
+        WindowStartupLocation="CenterOwner"
+        Background="{StaticResource WindowBrush}" Foreground="{StaticResource TextPrimaryBrush}"
+        FontFamily="Segoe UI" TextOptions.TextFormattingMode="Display">
+    <Grid Margin="20,16">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+        <Grid>
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="14" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+            <StackPanel>
+                <TextBlock Text="BASELINE (EARLIER)" Style="{StaticResource LabelText}" />
+                <ComboBox ItemsSource="{Binding Runs}" SelectedItem="{Binding Baseline}" AutomationProperties.Name="Baseline scan">
+                    <ComboBox.ItemTemplate>
+                        <DataTemplate>
+                            <TextBlock Text="{Binding Display}" TextTrimming="CharacterEllipsis" />
+                        </DataTemplate>
+                    </ComboBox.ItemTemplate>
+                </ComboBox>
+            </StackPanel>
+            <StackPanel Grid.Column="2">
+                <TextBlock Text="COMPARED WITH (LATER)" Style="{StaticResource LabelText}" />
+                <ComboBox ItemsSource="{Binding Runs}" SelectedItem="{Binding Later}" AutomationProperties.Name="Later scan">
+                    <ComboBox.ItemTemplate>
+                        <DataTemplate>
+                            <TextBlock Text="{Binding Display}" TextTrimming="CharacterEllipsis" />
+                        </DataTemplate>
+                    </ComboBox.ItemTemplate>
+                </ComboBox>
+            </StackPanel>
+        </Grid>
+        <TextBlock Grid.Row="1" Text="{Binding Note}" Style="{StaticResource SubtitleText}" Margin="0,8,0,10" TextWrapping="Wrap" />
+        <StackPanel Grid.Row="2" Orientation="Horizontal" Margin="0,0,0,10">
+            <RadioButton Content="{Binding AllText}" Style="{StaticResource SegmentButton}" GroupName="f" IsChecked="{Binding FilterAll}" />
+            <RadioButton Content="{Binding NewText}" Style="{StaticResource SegmentButton}" GroupName="f" IsChecked="{Binding FilterNew}" Margin="-1,0,0,0" />
+            <RadioButton Content="{Binding MissingText}" Style="{StaticResource SegmentButton}" GroupName="f" IsChecked="{Binding FilterMissing}" Margin="-1,0,0,0" />
+            <RadioButton Content="{Binding ChangedText}" Style="{StaticResource SegmentButton}" GroupName="f" IsChecked="{Binding FilterChanged}" Margin="-1,0,0,0" />
+            <TextBlock Text="{Binding Summary}" Foreground="{StaticResource TextMutedBrush}" VerticalAlignment="Center" Margin="14,0,0,0" />
+        </StackPanel>
+        <DataGrid Grid.Row="3" ItemsSource="{Binding Rows}">
+            <DataGrid.Columns>
+                <DataGridTemplateColumn Header="CHANGE" SortMemberPath="Kind" Width="90">
+                    <DataGridTemplateColumn.CellTemplate>
+                        <DataTemplate>
+                            <TextBlock x:Name="K" Text="{Binding Kind}" FontWeight="SemiBold" FontSize="11" VerticalAlignment="Center" Foreground="{StaticResource WarningBrush}" />
+                            <DataTemplate.Triggers>
+                                <DataTrigger Binding="{Binding Kind}" Value="NEW"><Setter TargetName="K" Property="Foreground" Value="{StaticResource InfoBrush}" /></DataTrigger>
+                                <DataTrigger Binding="{Binding Kind}" Value="MISSING"><Setter TargetName="K" Property="Foreground" Value="{StaticResource DangerBrush}" /></DataTrigger>
+                            </DataTemplate.Triggers>
+                        </DataTemplate>
+                    </DataGridTemplateColumn.CellTemplate>
+                </DataGridTemplateColumn>
+                <DataGridTextColumn Header="IP ADDRESS" Binding="{Binding Ip}" Width="115" />
+                <DataGridTextColumn Header="NAME" Binding="{Binding Name}" Width="140" />
+                <DataGridTemplateColumn Header="WHAT CHANGED" Width="*">
+                    <DataGridTemplateColumn.CellTemplate>
+                        <DataTemplate>
+                            <TextBlock Text="{Binding Detail}" TextWrapping="Wrap" Foreground="{StaticResource TextSecondaryBrush}" VerticalAlignment="Center" Margin="0,4" />
+                        </DataTemplate>
+                    </DataGridTemplateColumn.CellTemplate>
+                </DataGridTemplateColumn>
+            </DataGrid.Columns>
+        </DataGrid>
+        <StackPanel Grid.Row="4" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,12,0,0">
+            <Button Content="Export comparison (CSV)..." Command="{Binding ExportCsvCommand}" />
+            <Button Content="Close" Style="{StaticResource PrimaryButton}" Margin="8,0,0,0" IsCancel="True" Click="OnClose" />
+        </StackPanel>
+    </Grid>
+</Window>

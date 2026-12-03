@@ -1,4 +1,4 @@
-using System.Diagnostics;
+﻿using System.Diagnostics;
 using System.Windows;
 using Microsoft.Win32;
 using NetRecon.App.ViewModels;
@@ -25,6 +25,13 @@ public interface IDialogs
     bool ExportTargets(ExportTargetsViewModel vm);
 
     void About();
+
+    void CompareScans(CompareViewModel vm);
+
+    void ApprovedDevices(ApprovedViewModel vm);
+
+    /// <summary>Shows the export options; true when the user chose Export.</summary>
+    bool Export(ExportViewModel vm);
 }
 
 public sealed class WpfDialogs : IDialogs
@@ -66,4 +73,10 @@ public sealed class WpfDialogs : IDialogs
         new ExportTargetsWindow { Owner = Owner, DataContext = vm }.ShowDialog() == true;
 
     public void About() => new AboutWindow { Owner = Owner }.ShowDialog();
+
+    public void CompareScans(CompareViewModel vm) => new CompareWindow { Owner = Owner, DataContext = vm }.ShowDialog();
+
+    public void ApprovedDevices(ApprovedViewModel vm) => new ApprovedWindow { Owner = Owner, DataContext = vm }.ShowDialog();
+
+    public bool Export(ExportViewModel vm) => new ExportWindow { Owner = Owner, DataContext = vm }.ShowDialog() == true;
 }

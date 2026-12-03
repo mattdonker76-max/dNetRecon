@@ -6,6 +6,7 @@ using System.Windows.Data;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using NetRecon.App.Services;
+using NetRecon.Core.Analysis;
 using NetRecon.Core.Data;
 using NetRecon.Core.Exports;
 using NetRecon.Core.Inventory;
@@ -26,6 +27,7 @@ namespace NetRecon.App.ViewModels;
 public sealed partial class MainViewModel : ObservableObject
 {
     private readonly Database _db;
+    private readonly DbAccess _access;
     private readonly DataLocation _location;
     private readonly AppSettings _settings;
     private readonly IDialogs _dialogs;
@@ -36,11 +38,13 @@ public sealed partial class MainViewModel : ObservableObject
     // One SQLite connection is shared by the UI thread (reads) and the
     // background reconcile (writes). It is not thread-safe, so every use goes
     // through this gate.
-    private readonly object _dbGate = new();
+    private readonly object _dbGate;
 
     public MainViewModel(Database db, DataLocation location, AppSettings settings, IDialogs dialogs)
     {
         _db = db;
+        _access = new DbAccess(db);
+        _dbGate = _access.Gate;
         _location = location;
         _settings = settings;
         _dialogs = dialogs;
@@ -49,6 +53,9 @@ public sealed partial class MainViewModel : ObservableObject
         _checkPorts = settings.CheckPorts;
         _customTargetText = settings.CustomTarget ?? "";
         _isCustomTarget = settings.UseCustomTarget;
+        _freshnessDays = FreshnessCalculator.WindowChoices.Contains(settings.FreshnessDays)
+            ? settings.FreshnessDays : FreshnessCalculator.DefaultWindowDays;
+        _groupBySubnet = settings.GroupBySubnet;
 
         DevicesView = CollectionViewSource.GetDefaultView(Devices);
         DevicesView.Filter = o => string.IsNullOrWhiteSpace(SearchText) || ((DeviceRow)o).Matches(SearchText.Trim());
@@ -110,7 +117,8 @@ public sealed partial class MainViewModel : ObservableObject
 
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(QuickScanCommand), nameof(NmapScanCommand), nameof(ImportNmapCommand),
-        nameof(DownloadVendorsCommand), nameof(CancelCommand), nameof(EditDeviceCommand), nameof(ExportTargetsCommand))]
+        nameof(DownloadVendorsCommand), nameof(CancelCommand), nameof(EditDeviceCommand), nameof(ExportCommand),
+        nameof(CompareScansCommand), nameof(ApprovedDevicesCommand), nameof(ApproveSelectedCommand))]
     private bool _isBusy;
 
     [ObservableProperty] private string _statusText = "Ready.";
@@ -119,9 +127,44 @@ public sealed partial class MainViewModel : ObservableObject
     [ObservableProperty] private bool _progressIndeterminate;
 
     [ObservableProperty] private int _totalDevices;
+    [ObservableProperty] private int _newDevices;
     [ObservableProperty] private int _activeDevices;
     [ObservableProperty] private int _staleDevices;
-    [ObservableProperty] private int _devicesWithOpenPorts;
+    [ObservableProperty] private int _missingDevices;
+    [ObservableProperty] private string _notApprovedText = "-";
+    [ObservableProperty] private bool _hasNotApproved;
+
+    /// <summary>Freshness window in days (7, 30 or 90).</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsWindow7), nameof(IsWindow30), nameof(IsWindow90))]
+    private int _freshnessDays;
+
+    public bool IsWindow7 { get => FreshnessDays == 7; set { if (value) FreshnessDays = 7; } }
+    public bool IsWindow30 { get => FreshnessDays == 30; set { if (value) FreshnessDays = 30; } }
+    public bool IsWindow90 { get => FreshnessDays == 90; set { if (value) FreshnessDays = 90; } }
+
+    [ObservableProperty] private bool _groupBySubnet;
+
+    partial void OnFreshnessDaysChanged(int value)
+    {
+        _settings.FreshnessDays = value;
+        _settings.Save(_location.SettingsPath);
+        Refresh();
+    }
+
+    partial void OnGroupBySubnetChanged(bool value)
+    {
+        _settings.GroupBySubnet = value;
+        _settings.Save(_location.SettingsPath);
+        ApplyGrouping();
+    }
+
+    private void ApplyGrouping()
+    {
+        DevicesView.GroupDescriptions.Clear();
+        if (GroupBySubnet)
+            DevicesView.GroupDescriptions.Add(new PropertyGroupDescription(nameof(DeviceRow.Subnet)));
+    }
 
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(NmapScanCommand))]
@@ -144,6 +187,10 @@ public sealed partial class MainViewModel : ObservableObject
         LoadLocalNetworks();
         UpdateCustomTargetNote();
         Refresh();
+
+        // Grouping must start after the grid's first layout: applied earlier, WPF leaves
+        // star-sized DataGrid columns at zero width and the rows render blank.
+        System.Windows.Application.Current?.Dispatcher.BeginInvoke(ApplyGrouping, System.Windows.Threading.DispatcherPriority.ContextIdle);
     }
 
     private void LoadVendors()
@@ -289,7 +336,8 @@ public sealed partial class MainViewModel : ObservableObject
         DeviceDetail? detail;
         lock (_dbGate)
             detail = DeviceQueries.Detail(_db, value.DeviceId);
-        Detail = detail is null ? null : new DeviceDetailView(detail);
+        Detail = detail is null ? null : new DeviceDetailView(detail, value.Freshness, value.Approval);
+        ApproveSelectedCommand.NotifyCanExecuteChanged();
     }
 
     // ----- Commands -----
@@ -521,6 +569,72 @@ public sealed partial class MainViewModel : ObservableObject
     private bool CanExportTargets() => !IsBusy && Devices.Count > 0;
 
     [RelayCommand(CanExecute = nameof(CanExportTargets))]
+    private void Export()
+    {
+        var network = NetworkLabel.Trim();
+        var choice = new ExportViewModel(network);
+        if (!_dialogs.Export(choice))
+            return;
+        if (choice.InventoryFormat is not { } format)
+        {
+            ExportTargets();
+            return;
+        }
+
+        var path = _dialogs.SaveFile("Export", format == InventoryFormat.HtmlReport ? "Web page (*.html)|*.html" : "Excel workbook (*.xlsx)|*.xlsx",
+            $"{network}-{InventoryExports.Kind(format).Replace('_', '-')}-{DateTime.Now:yyyyMMdd}{InventoryExports.Extension(format)}");
+        if (path is null)
+            return;
+
+        var options = new InventoryExportOptions(choice.IncludeActive, choice.IncludeStale, choice.IncludeMissing,
+            choice.IncludeNotApproved, string.IsNullOrWhiteSpace(choice.Boundary) ? null : choice.Boundary.Trim(), FreshnessDays);
+        try
+        {
+            var now = DateTimeOffset.UtcNow;
+            var result = _access.Run(d =>
+            {
+                var rows = InventoryExports.Load(d, network, options, now);
+                return InventoryExports.Export(d, format, rows, new ExportContext(network, Environment.UserName, now, Windows.AppInfo.Version), options, path);
+            });
+            StatusText = result.Describe();
+            if (format == InventoryFormat.HtmlReport)
+                _dialogs.OpenFolder(Path.GetDirectoryName(path)!);
+            if (result.DeviceCount == 0)
+                _dialogs.Info("Nothing exported", "No devices matched the options, so the file has headers only.");
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            Log.Warning(ex, "Export failed");
+            _dialogs.Error("Could not write the file", $"{ex.Message}\n\nIf the file is open in Excel, close it and try again.");
+        }
+    }
+
+    [RelayCommand(CanExecute = nameof(NotBusy))]
+    private void CompareScans() => _dialogs.CompareScans(new CompareViewModel(_access, _dialogs, NetworkLabel.Trim()));
+
+    [RelayCommand(CanExecute = nameof(NotBusy))]
+    private void ApprovedDevices()
+    {
+        var vm = new ApprovedViewModel(_access, _dialogs, NetworkLabel.Trim(), () => Devices.Select(d => d.DeviceId).ToList());
+        _dialogs.ApprovedDevices(vm);
+        if (vm.Changed)
+            Refresh();
+    }
+
+    private bool CanApproveSelected() => !IsBusy && SelectedDevice is { IsNotApproved: true };
+
+    [RelayCommand(CanExecute = nameof(CanApproveSelected))]
+    private void ApproveSelected()
+    {
+        var row = SelectedDevice!;
+        var result = _access.Run(d => ApprovedList.ApproveDevices(d, NetworkLabel.Trim(), [row.DeviceId], Environment.UserName));
+        if (result.Problems.Count > 0)
+            _dialogs.Info("Could not approve this device", string.Join("\n", result.Problems));
+        else
+            StatusText = $"Approved {row.Name.Replace(Fmt.Edited, "")} {row.Ip}".Trim() + ".";
+        Refresh();
+    }
+
     private void ExportTargets()
     {
         var shown = DevicesView.Cast<DeviceRow>().Select(r => r.Summary).ToList();
@@ -637,19 +751,32 @@ public sealed partial class MainViewModel : ObservableObject
         var selectedId = SelectedDevice?.DeviceId;
         var label = NetworkLabel.Trim();
         IReadOnlyList<DeviceSummary> list;
+        IReadOnlyDictionary<string, FreshnessInfo> freshness;
+        IReadOnlyDictionary<string, ApprovalInfo> approval;
         lock (_dbGate)
+        {
             list = label.Length == 0 ? [] : DeviceQueries.List(_db, label);
+            freshness = label.Length == 0 ? new Dictionary<string, FreshnessInfo>()
+                : FreshnessCalculator.Compute(_db, label, list, TimeSpan.FromDays(FreshnessDays), DateTimeOffset.UtcNow);
+            approval = label.Length == 0 ? new Dictionary<string, ApprovalInfo>() : ApprovedList.Evaluate(_db, label);
+        }
 
         Devices.Clear();
         foreach (var d in list)
-            Devices.Add(new DeviceRow(d));
+            Devices.Add(new DeviceRow(d, freshness.GetValueOrDefault(d.DeviceId), approval.GetValueOrDefault(d.DeviceId)));
 
         TotalDevices = list.Count;
-        ActiveDevices = list.Count(d => d.Status == DeviceStatus.Active);
-        StaleDevices = list.Count(d => d.Status == DeviceStatus.Stale);
-        DevicesWithOpenPorts = list.Count(d => d.OpenPortCount > 0);
+        int Count(FreshnessStatus s) => freshness.Values.Count(f => f.Status == s);
+        NewDevices = Count(FreshnessStatus.New);
+        ActiveDevices = Count(FreshnessStatus.Active);
+        StaleDevices = Count(FreshnessStatus.Stale);
+        MissingDevices = Count(FreshnessStatus.Missing);
+        var hasList = approval.Values.Any(a => a.State != ApprovalState.NoList);
+        var notApproved = approval.Values.Count(a => a.State == ApprovalState.NotApproved);
+        NotApprovedText = hasList ? notApproved.ToString(System.Globalization.CultureInfo.CurrentCulture) : "-";
+        HasNotApproved = notApproved > 0;
 
         SelectedDevice = selectedId is null ? null : Devices.FirstOrDefault(d => d.DeviceId == selectedId);
-        ExportTargetsCommand.NotifyCanExecuteChanged();
+        ExportCommand.NotifyCanExecuteChanged();
     }
 }

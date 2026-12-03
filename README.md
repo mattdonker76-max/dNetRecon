@@ -12,6 +12,10 @@ That's the question an assessor asks: *"How do you know this asset is still on t
 - **Typed targets.** Scan a single address, a network (`10.20.0.0/24`) or a range (`10.20.0.1-50`), several at once. Addresses beyond this PC's networks get ping and TCP checks (no MAC addresses).
 - **nmap integration.** It imports any `nmap -oX` file, or runs nmap for you if it's installed, against a connected network or a typed target of up to a /16. nmap is optional; the app works without it.
 - **Inventory editing.** Set the asset name, role, manufacturer, model, serial, owner, location, boundary, end-of-life and the other fields an RMF inventory needs (FedRAMP Integrated Inventory Workbook, NIST SP 800-53 CM-8, the eMASS hardware list). Edits are stored as append-only `manual` observations with who and when, outrank every scanner, show a ✎ marker, and can be reverted. See [docs/inventory-requirements.md](docs/inventory-requirements.md).
+- **Freshness.** Every device is **new**, **active**, **stale** or **missing**, with a 7, 30 or 90-day window (7 matches CISA BOD 23-01). New and missing are judged from scan coverage, so a smaller scan never makes devices look missing. Devices can be grouped by subnet.
+- **Scan comparison.** Pick two scans and see what appeared, what went missing, and what changed: IP (with the same MAC), name, OS, open ports. Exports to CSV.
+- **Approved device list (NIST SP 800-53 CM-8(3)).** Anything that matches nothing on the list is flagged **NOT APPROVED**. Entries match on serial, asset tag, MAC, FQDN or hostname (never IP), come from a CSV, an eMASS hardware list or "approve all current devices", and every change is logged with who and when.
+- **Inventory exports.** FedRAMP Integrated Inventory Workbook (SSP Appendix M, 25 columns), eMASS hardware and software lists filled from the eMASS templates, and a printable HTML report.
 - **Scan-target export.** Hands the discovered addresses to a vulnerability scanner as plain text, one IP per line (Nessus, ACAS / Tenable.sc, OpenVAS, Qualys), with filters and an optional hostname list. Every export is logged with a SHA-256 hash.
 - **Reconciliation engine.** Sightings are matched to known devices by identifier precedence: serial, then MAC, then FQDN, then hostname, then IP. Two different MAC addresses always mean two different devices, so an IP address that DHCP has handed to another machine can never merge them. Matches that hit more than one device are flagged for an analyst.
 - **Auditable decisions.** Every create, attach and ambiguous match writes a `merge_log` row with its reasoning, viewable per device.
@@ -48,7 +52,8 @@ The data model is specified in [network-recon-schema-design.md](network-recon-sc
 | UI | WPF (MVVM with CommunityToolkit.Mvvm), DCW dark theme |
 | Storage | SQLite (Microsoft.Data.Sqlite), WAL, schema versioned |
 | Logging | Serilog, daily rolling files in the data folder |
-| Tests | xUnit, 99 tests, about a second to run |
+| Spreadsheets | ClosedXML (MIT) |
+| Tests | xUnit, 119 tests, a few seconds to run |
 
 ## Building
 
@@ -62,8 +67,7 @@ tools\publish.ps1                                # build the portable single-fil
 
 ## Roadmap
 
-- **Milestone 2:** freshness window (7 / 30 / 90 days), scan-over-scan comparison (new, missing, changed), authorized-device list with a rogue flag, subnet grouping, and exports: FedRAMP Integrated Inventory Workbook, eMASS hardware and software lists, and reports.
-- **Then:** Wireshark capture import (metadata only), Masscan, DHCP and AD imports, then ACAS / Nessus import with a scan-coverage check (devices discovered but never vulnerability-scanned).
+- **Next:** Wireshark capture import (metadata only), Masscan, DHCP and AD imports, then ACAS / Nessus import with a scan-coverage check (devices discovered but never vulnerability-scanned).
 
 ## Licence
 

@@ -130,8 +130,8 @@
                                 ToolTip="Run nmap (top 100 ports, service detection) against the selected network and import the results." />
                         <Button Content="Import nmap XML..." Margin="8,0,0,0" Command="{Binding ImportNmapCommand}"
                                 ToolTip="Import results from nmap -oX, from this or any other machine." />
-                        <Button Content="Export scan targets..." Margin="8,0,0,0" Command="{Binding ExportTargetsCommand}"
-                                ToolTip="Write discovered IP addresses, one per line, for Nessus, ACAS, OpenVAS or Qualys." />
+                        <Button Content="Export..." Margin="8,0,0,0" Command="{Binding ExportCommand}"
+                                ToolTip="FedRAMP Integrated Inventory Workbook, eMASS hardware and software lists, an inventory report, or scan targets for a vulnerability scanner." />
                         <Button Content="Cancel" Margin="8,0,0,0" Command="{Binding CancelCommand}"
                                 Visibility="{Binding IsBusy, Converter={StaticResource BoolToVis}}" />
                         <CheckBox Content="Check common ports" Margin="16,0,0,0" IsChecked="{Binding CheckPorts}"
@@ -173,32 +173,77 @@
             </Border>
         </StackPanel>
 
-        <!-- ===== Stats ===== -->
-        <StackPanel Grid.Row="3" Orientation="Horizontal" Margin="0,6,0,12">
-            <Border Style="{StaticResource StatCard}">
-                <StackPanel>
-                    <TextBlock Text="{Binding TotalDevices}" Style="{StaticResource StatValue}" />
-                    <TextBlock Text="DEVICES" Style="{StaticResource StatLabel}" />
+        <!-- ===== Freshness, comparison and stats ===== -->
+        <StackPanel Grid.Row="3" Margin="0,6,0,12">
+            <Grid Margin="0,0,0,10">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                    <TextBlock Text="FRESHNESS WINDOW" Style="{StaticResource LabelText}" VerticalAlignment="Center" Margin="0,0,8,0" />
+                    <RadioButton Content="7 days" Style="{StaticResource SegmentButton}" GroupName="window" IsChecked="{Binding IsWindow7}"
+                                 ToolTip="Matches CISA BOD 23-01's 7-day discovery cadence" />
+                    <RadioButton Content="30 days" Style="{StaticResource SegmentButton}" GroupName="window" IsChecked="{Binding IsWindow30}" Margin="-1,0,0,0" />
+                    <RadioButton Content="90 days" Style="{StaticResource SegmentButton}" GroupName="window" IsChecked="{Binding IsWindow90}" Margin="-1,0,0,0" />
+                    <CheckBox Content="Group by subnet" IsChecked="{Binding GroupBySubnet}" Margin="16,0,0,0" />
                 </StackPanel>
-            </Border>
-            <Border Style="{StaticResource StatCard}">
-                <StackPanel>
-                    <TextBlock Text="{Binding ActiveDevices}" Style="{StaticResource StatValue}" />
-                    <TextBlock Text="ACTIVE (30 DAYS)" Style="{StaticResource StatLabel}" />
+                <StackPanel Grid.Column="2" Orientation="Horizontal">
+                    <Button Content="Compare scans..." Command="{Binding CompareScansCommand}"
+                            ToolTip="See what appeared, disappeared or changed between two scans" />
+                    <Button Content="Approved devices..." Margin="8,0,0,0" Command="{Binding ApprovedDevicesCommand}"
+                            ToolTip="The approved device list: anything not on it is flagged NOT APPROVED (NIST SP 800-53 CM-8(3))" />
                 </StackPanel>
-            </Border>
-            <Border Style="{StaticResource StatCard}">
-                <StackPanel>
-                    <TextBlock Text="{Binding StaleDevices}" Style="{StaticResource StatValue}" Foreground="{StaticResource WarningBrush}" />
-                    <TextBlock Text="STALE" Style="{StaticResource StatLabel}" />
-                </StackPanel>
-            </Border>
-            <Border Style="{StaticResource StatCard}">
-                <StackPanel>
-                    <TextBlock Text="{Binding DevicesWithOpenPorts}" Style="{StaticResource StatValue}" />
-                    <TextBlock Text="WITH OPEN PORTS" Style="{StaticResource StatLabel}" />
-                </StackPanel>
-            </Border>
+            </Grid>
+
+            <StackPanel Orientation="Horizontal">
+                <Border Style="{StaticResource StatCard}">
+                    <StackPanel>
+                        <TextBlock Text="{Binding TotalDevices}" Style="{StaticResource StatValue}" />
+                        <TextBlock Text="DEVICES" Style="{StaticResource StatLabel}" />
+                    </StackPanel>
+                </Border>
+                <Border Style="{StaticResource StatCard}" ToolTip="First appeared in the latest scan that covered them">
+                    <StackPanel>
+                        <TextBlock Text="{Binding NewDevices}" Style="{StaticResource StatValue}" Foreground="{StaticResource InfoBrush}" />
+                        <TextBlock Text="NEW" Style="{StaticResource StatLabel}" />
+                    </StackPanel>
+                </Border>
+                <Border Style="{StaticResource StatCard}" ToolTip="Seen within the freshness window">
+                    <StackPanel>
+                        <TextBlock Text="{Binding ActiveDevices}" Style="{StaticResource StatValue}" Foreground="{StaticResource ActiveBrush}" />
+                        <TextBlock Text="ACTIVE" Style="{StaticResource StatLabel}" />
+                    </StackPanel>
+                </Border>
+                <Border Style="{StaticResource StatCard}" ToolTip="Not seen within the freshness window">
+                    <StackPanel>
+                        <TextBlock Text="{Binding StaleDevices}" Style="{StaticResource StatValue}" Foreground="{StaticResource WarningBrush}" />
+                        <TextBlock Text="STALE" Style="{StaticResource StatLabel}" />
+                    </StackPanel>
+                </Border>
+                <Border Style="{StaticResource StatCard}" ToolTip="In the previous scan of their subnet but not the latest one">
+                    <StackPanel>
+                        <TextBlock Text="{Binding MissingDevices}" Style="{StaticResource StatValue}" Foreground="{StaticResource DangerBrush}" />
+                        <TextBlock Text="MISSING" Style="{StaticResource StatLabel}" />
+                    </StackPanel>
+                </Border>
+                <Border ToolTip="Devices that match nothing on the approved device list. A dash means no list has been set up yet.">
+                    <Border.Style>
+                        <Style TargetType="Border" BasedOn="{StaticResource StatCard}">
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding HasNotApproved}" Value="True">
+                                    <Setter Property="BorderBrush" Value="{StaticResource DangerBrush}" />
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </Border.Style>
+                    <StackPanel>
+                        <TextBlock Text="{Binding NotApprovedText}" Style="{StaticResource StatValue}" Foreground="{StaticResource DangerBrush}" />
+                        <TextBlock Text="NOT APPROVED" Style="{StaticResource StatLabel}" />
+                    </StackPanel>
+                </Border>
+            </StackPanel>
         </StackPanel>
 
         <!-- ===== Device grid + detail pane ===== -->
@@ -210,30 +255,60 @@
             </Grid.ColumnDefinitions>
 
             <DataGrid ItemsSource="{Binding DevicesView}" SelectedItem="{Binding SelectedDevice}" MouseDoubleClick="OnDeviceDoubleClick">
+                <DataGrid.GroupStyle>
+                    <GroupStyle>
+                        <GroupStyle.HeaderTemplate>
+                            <DataTemplate>
+                                <Border Background="{StaticResource CardBrush}" BorderBrush="{StaticResource RowLineBrush}" BorderThickness="0,0,0,1" Padding="10,6">
+                                    <TextBlock>
+                                        <Run Text="{Binding Name, Mode=OneWay}" FontWeight="SemiBold" Foreground="{StaticResource TextPrimaryBrush}" />
+                                        <Run Text="{Binding ItemCount, Mode=OneWay, StringFormat='   {0} devices'}" Foreground="{StaticResource TextMutedBrush}" />
+                                    </TextBlock>
+                                </Border>
+                            </DataTemplate>
+                        </GroupStyle.HeaderTemplate>
+                    </GroupStyle>
+                </DataGrid.GroupStyle>
                 <DataGrid.Columns>
                     <DataGridTextColumn Header="IP ADDRESS" Binding="{Binding Ip}" SortMemberPath="IpSortKey" Width="115" />
                     <DataGridTextColumn Header="NAME" Binding="{Binding Name}" Width="1.1*" />
-                    <DataGridTextColumn Header="MAC" Binding="{Binding Mac}" Width="150" FontFamily="Consolas" />
+                    <DataGridTextColumn Header="MAC" Binding="{Binding Mac}" Width="140" FontFamily="Consolas" />
                     <DataGridTextColumn Header="VENDOR" Binding="{Binding Vendor}" Width="1.2*" />
                     <DataGridTextColumn Header="ROLE" Binding="{Binding Role}" Width="95" />
-                    <DataGridTemplateColumn Header="STATUS" SortMemberPath="Status" Width="75">
+                    <DataGridTemplateColumn Header="STATUS" SortMemberPath="StatusSort" Width="75">
                         <DataGridTemplateColumn.CellTemplate>
                             <DataTemplate>
-                                <TextBlock x:Name="StatusText" Text="{Binding Status}" Foreground="{StaticResource SuccessBrush}" VerticalAlignment="Center" />
+                                <TextBlock x:Name="StatusText" Text="{Binding Status}" Foreground="{StaticResource ActiveBrush}" VerticalAlignment="Center" FontWeight="SemiBold" />
                                 <DataTemplate.Triggers>
+                                    <DataTrigger Binding="{Binding Status}" Value="new">
+                                        <Setter TargetName="StatusText" Property="Foreground" Value="{StaticResource InfoBrush}" />
+                                    </DataTrigger>
                                     <DataTrigger Binding="{Binding Status}" Value="stale">
                                         <Setter TargetName="StatusText" Property="Foreground" Value="{StaticResource WarningBrush}" />
                                     </DataTrigger>
-                                    <DataTrigger Binding="{Binding Status}" Value="retired">
-                                        <Setter TargetName="StatusText" Property="Foreground" Value="{StaticResource TextDimBrush}" />
+                                    <DataTrigger Binding="{Binding Status}" Value="missing">
+                                        <Setter TargetName="StatusText" Property="Foreground" Value="{StaticResource DangerBrush}" />
+                                    </DataTrigger>
+                                </DataTemplate.Triggers>
+                            </DataTemplate>
+                        </DataGridTemplateColumn.CellTemplate>
+                    </DataGridTemplateColumn>
+                    <DataGridTemplateColumn Header="APPROVED" SortMemberPath="Approved" Width="112">
+                        <DataGridTemplateColumn.CellTemplate>
+                            <DataTemplate>
+                                <TextBlock x:Name="ApprovedText" Text="{Binding Approved}" Foreground="{StaticResource TextMutedBrush}" VerticalAlignment="Center"
+                                           TextTrimming="CharacterEllipsis" ToolTip="{Binding Approved}" />
+                                <DataTemplate.Triggers>
+                                    <DataTrigger Binding="{Binding IsNotApproved}" Value="True">
+                                        <Setter TargetName="ApprovedText" Property="Foreground" Value="{StaticResource DangerBrush}" />
+                                        <Setter TargetName="ApprovedText" Property="FontWeight" Value="SemiBold" />
                                     </DataTrigger>
                                 </DataTemplate.Triggers>
                             </DataTemplate>
                         </DataGridTemplateColumn.CellTemplate>
                     </DataGridTemplateColumn>
                     <DataGridTextColumn Header="PORTS" Binding="{Binding OpenPorts}" Width="60" />
-                    <DataGridTextColumn Header="FIRST SEEN" Binding="{Binding FirstSeen}" SortMemberPath="FirstSeenSort" Width="120" />
-                    <DataGridTextColumn Header="LAST SEEN" Binding="{Binding LastSeen}" SortMemberPath="LastSeenSort" Width="120" />
+                                        <DataGridTextColumn Header="LAST SEEN" Binding="{Binding LastSeen}" SortMemberPath="LastSeenSort" Width="120" />
                 </DataGrid.Columns>
             </DataGrid>
 
@@ -268,6 +343,23 @@
                         </Grid>
 
                         <StackPanel Grid.Row="1" Margin="0,0,0,12">
+                            <Border BorderBrush="{StaticResource DangerBrush}" BorderThickness="1" Background="#1A0D0D" Padding="10,8" Margin="0,0,0,10"
+                                    Visibility="{Binding IsNotApproved, Converter={StaticResource BoolToVis}}">
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel>
+                                        <TextBlock Text="Not on the approved device list" FontWeight="SemiBold" Foreground="#F08A8A" />
+                                        <TextBlock Text="Nothing on the list matches its serial, asset tag, MAC or hostname (NIST SP 800-53 CM-8(3))."
+                                                   TextWrapping="Wrap" FontSize="11.5" Foreground="{StaticResource TextSecondaryBrush}" Margin="0,2,0,0" />
+                                    </StackPanel>
+                                    <Button Grid.Column="1" Content="Approve" Style="{StaticResource PrimaryButton}" Margin="8,0,0,0" VerticalAlignment="Center"
+                                            Command="{Binding DataContext.ApproveSelectedCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                            ToolTip="Add this device to the approved list by its strongest identifier" />
+                                </Grid>
+                            </Border>
                             <ItemsControl ItemsSource="{Binding Facts}">
                                 <ItemsControl.ItemsPanel>
                                     <ItemsPanelTemplate>

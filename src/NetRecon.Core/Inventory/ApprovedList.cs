@@ -279,6 +279,38 @@ public static class ApprovedList
         return Add(db, network, items, SourceCsv, by);
     }
 
+    /// <summary>
+    /// Imports an eMASS hardware list (.xlsx): one entry per row, by its serial
+    /// number when it has a real one, else its MAC, else its asset name.
+    /// </summary>
+    public static BaselineImportResult ImportEmassHardware(Database db, string network, string path, string? by)
+    {
+        using var wb = new ClosedXML.Excel.XLWorkbook(path);
+        var ws = wb.Worksheets.First();
+        var header = ws.Row(1).CellsUsed().ToDictionary(c => c.GetString().Trim(), c => c.Address.ColumnNumber, StringComparer.OrdinalIgnoreCase);
+        if (!header.ContainsKey("Asset Name") && !header.ContainsKey("MAC Address") && !header.ContainsKey("Serial Number"))
+            throw new InvalidDataException("That workbook's first sheet has no Asset Name, MAC Address or Serial Number column, so it does not look like an eMASS hardware list.");
+
+        string Get(ClosedXML.Excel.IXLRow row, string col) => header.TryGetValue(col, out var c) ? row.Cell(c).GetString().Trim() : "";
+        static bool Real(string v) => v.Length > 0 && v.ToUpperInvariant() is not ("VIRTUAL" or "N/A" or "NA" or "TBD" or "UNKNOWN" or "-");
+
+        var items = new List<(string, string, string?)>();
+        var problems = new List<string>();
+        foreach (var row in ws.RowsUsed().Skip(1))
+        {
+            var name = Get(row, "Asset Name");
+            var serial = Get(row, "Serial Number");
+            var mac = Get(row, "MAC Address");
+            if (Real(serial)) items.Add((IdType.Serial, serial, name));
+            else if (Real(mac)) items.Add((IdType.Mac, mac, name));
+            else if (Real(name)) items.Add((IdType.Hostname, name, name));
+            else problems.Add($"Row {row.RowNumber()}: no serial number, MAC address or asset name.");
+        }
+
+        var result = Add(db, network, items, SourceEmass, by);
+        return result with { Problems = [.. problems, .. result.Problems] };
+    }
+
     private static string? NormalizeType(string raw) => raw.Trim().ToLowerInvariant().Replace(" ", "_").Replace("-", "_") switch
     {
         "serial" or "serial_number" or "sn" => IdType.Serial,

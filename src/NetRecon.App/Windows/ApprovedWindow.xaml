@@ -1,0 +1,64 @@
+<Window x:Class="NetRecon.App.Windows.ApprovedWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+        xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+        xmlns:vm="clr-namespace:NetRecon.App.ViewModels"
+        mc:Ignorable="d"
+        d:DataContext="{d:DesignInstance vm:ApprovedViewModel}"
+        Title="Approved devices" Icon="/Assets/AppIcon.ico"
+        Width="820" Height="640" MinWidth="620" MinHeight="420" ShowInTaskbar="False"
+        WindowStartupLocation="CenterOwner"
+        Background="{StaticResource PanelBrush}" Foreground="{StaticResource TextPrimaryBrush}"
+        FontFamily="Segoe UI" TextOptions.TextFormattingMode="Display">
+    <Grid Margin="20,16">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+        <TextBlock TextWrapping="Wrap" Foreground="{StaticResource TextSecondaryBrush}" FontSize="12.5" LineHeight="18">
+            Devices on <Run Text="{Binding Network, Mode=OneWay}" FontWeight="SemiBold" /> that match nothing on this list are flagged
+            <Run Text="NOT APPROVED" Foreground="{StaticResource DangerBrush}" FontWeight="SemiBold" /> (NIST SP 800-53 CM-8(3)).
+            A device matches on its serial number, asset tag, MAC address, FQDN or hostname, strongest first. IP addresses are never used.
+        </TextBlock>
+        <WrapPanel Grid.Row="1" Margin="0,12,0,10">
+            <TextBlock VerticalAlignment="Center" Margin="0,0,16,6">
+                <Run Text="{Binding ApprovedCount, Mode=OneWay}" FontSize="20" FontWeight="SemiBold" /><Run Text="  approved" Foreground="{StaticResource TextMutedBrush}" />
+                <Run Text="     " /><Run Text="{Binding NotApprovedCount, Mode=OneWay}" FontSize="20" FontWeight="SemiBold" Foreground="{StaticResource DangerBrush}" /><Run Text="  devices not approved" Foreground="{StaticResource TextMutedBrush}" />
+            </TextBlock>
+            <Button Content="Import list (CSV)..." Command="{Binding ImportCsvCommand}" Margin="0,0,8,6"
+                    ToolTip="A CSV with a type,value,label header. Types: serial, asset_tag, mac, fqdn, hostname." />
+            <Button Content="Import eMASS hardware list..." Command="{Binding ImportEmassCommand}" Margin="0,0,8,6"
+                    ToolTip="Adds each row by its serial number, else its MAC address, else its asset name" />
+            <Button Content="Approve all current devices" Command="{Binding ApproveAllCommand}" Margin="0,0,0,6"
+                    ToolTip="Adds every device now on this network, each by its strongest identifier" />
+        </WrapPanel>
+        <DataGrid Grid.Row="2" ItemsSource="{Binding Entries}">
+            <DataGrid.Columns>
+                <DataGridTemplateColumn Width="34">
+                    <DataGridTemplateColumn.CellTemplate>
+                        <DataTemplate>
+                            <CheckBox IsChecked="{Binding IsSelected, UpdateSourceTrigger=PropertyChanged}" HorizontalAlignment="Center" AutomationProperties.Name="Select entry" />
+                        </DataTemplate>
+                    </DataGridTemplateColumn.CellTemplate>
+                </DataGridTemplateColumn>
+                <DataGridTextColumn Header="MATCH ON" Binding="{Binding Type}" Width="85" />
+                <DataGridTextColumn Header="VALUE" Binding="{Binding Value}" Width="170" FontFamily="Consolas" />
+                <DataGridTextColumn Header="LABEL" Binding="{Binding Label}" Width="*" />
+                <DataGridTextColumn Header="SOURCE" Binding="{Binding Source}" Width="120" />
+                <DataGridTextColumn Header="ADDED" Binding="{Binding Added}" Width="170" />
+            </DataGrid.Columns>
+        </DataGrid>
+        <TextBlock Grid.Row="3" Text="Every approval and removal is recorded with who and when." Style="{StaticResource SubtitleText}" Margin="0,8,0,0" />
+        <Grid Grid.Row="4" Margin="0,12,0,0">
+            <TextBlock Text="{Binding Status}" Foreground="{StaticResource TextSecondaryBrush}" VerticalAlignment="Center" TextWrapping="Wrap" Margin="0,0,260,0" />
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                <Button Content="Remove ticked" Command="{Binding RemoveSelectedCommand}" />
+                <Button Content="Close" Style="{StaticResource PrimaryButton}" Margin="8,0,0,0" IsCancel="True" Click="OnClose" />
+            </StackPanel>
+        </Grid>
+    </Grid>
+</Window>

@@ -22,6 +22,12 @@ public sealed class AppSettings
     /// <summary>Whether the target switch was on "Custom target".</summary>
     public bool UseCustomTarget { get; set; }
 
+    /// <summary>Freshness window in days: 7, 30 or 90.</summary>
+    public int FreshnessDays { get; set; } = 30;
+
+    /// <summary>Whether the device list is grouped by /24 subnet.</summary>
+    public bool GroupBySubnet { get; set; } = true;
+
     private static readonly JsonSerializerOptions Options = new() { WriteIndented = true };
 
     public static AppSettings Load(string path)

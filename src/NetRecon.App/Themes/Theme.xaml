@@ -35,6 +35,8 @@
     <Color x:Key="WarningColor">#C98500</Color>
     <Color x:Key="DangerColor">#E66767</Color>
     <Color x:Key="InfoColor">#4FB3C9</Color>
+    <!-- Brighter green for status text on black (the button green is too dark to read at 12px). -->
+    <Color x:Key="ActiveColor">#3FB872</Color>
 
     <SolidColorBrush x:Key="WindowBrush" Color="{StaticResource WindowColor}" />
     <SolidColorBrush x:Key="PanelBrush" Color="{StaticResource PanelColor}" />
@@ -56,6 +58,7 @@
     <SolidColorBrush x:Key="WarningBrush" Color="{StaticResource WarningColor}" />
     <SolidColorBrush x:Key="DangerBrush" Color="{StaticResource DangerColor}" />
     <SolidColorBrush x:Key="InfoBrush" Color="{StaticResource InfoColor}" />
+    <SolidColorBrush x:Key="ActiveBrush" Color="{StaticResource ActiveColor}" />
 
     <!-- ===== Text ===== -->
     <Style x:Key="TitleText" TargetType="TextBlock">

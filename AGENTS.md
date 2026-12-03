@@ -224,3 +224,29 @@ Recorded so they are not relitigated by accident. Ask Matt before reversing any 
   embedded with its OFL licence (shown under About, Third-party notices). Version 0.2.0.
 - **eMASS templates:** blank, header-only copies in `docs/templates/emass/`; sample rows are kept
   only in the git-ignored `local-only/`.
+
+## 11. Decisions made in milestone 2 (0.3, 2026-12-02)
+
+- **Freshness** (`Core/Inventory/Freshness.cs`), computed, never stored: *New* = first seen in the
+  latest scan covering its address, with an earlier covering scan (so a network's first scan is not
+  all new). *Missing* = seen in the previous covering scan, not the latest. Otherwise *Active* if
+  last seen within the window, else *Stale*. A scan covers a device when its address is inside the
+  scan's `target_scope` ranges (`ScanTarget.TryGetRanges`) or the scan saw it. Window 7 / 30 / 90,
+  default 30, saved in settings. `device.status` keeps only retired / decommissioned meaning.
+- **Per-scan IP and MAC**: the reconciler now writes `ipv4` and `mac` observations per sighting,
+  because identifiers only keep the latest; scans before 0.3 fall back to the current IP.
+- **Approved list** (`Core/Inventory/ApprovedList.cs`, table `authorized_baseline`): label is
+  **NOT APPROVED**, not "rogue" (Matt's call). Match order serial, asset tag, MAC, FQDN, hostname;
+  hostnames count (enterprise hostnames are controlled; Matt's call) but show "Approved (hostname)".
+  IP is never accepted. With no list for a network nothing is judged (shown as "-"). Approve-by-
+  device picks the strongest identifier and skips randomized MACs. Schema v3 adds `added_by` and
+  the append-only `baseline_log`.
+- **Scan comparison** (`Core/Analysis/ScanComparison.cs`): new / missing only inside both scans'
+  targets; ports compared only when both scans recorded ports; CSV export via `Csv.Escape`.
+- **Exports** (`Core/Exports/InventoryExports.cs`): ClosedXML (MIT). The eMASS templates are
+  embedded resources from `docs/templates/emass/`, filled by header name and their Excel table
+  resized. FedRAMP IIW is generated with the 25 Appendix M column names. The report is HTML that
+  prints to PDF (no PDF library). Cells are written as text, never formulas. All go to `export_log`.
+- **Subnet grouping** is by /24. It is applied after the window's first layout: grouping set
+  earlier leaves WPF DataGrid star columns at zero width.
+- **One copy per data folder** (`SingleInstance.cs`): a second launch brings the first forward.

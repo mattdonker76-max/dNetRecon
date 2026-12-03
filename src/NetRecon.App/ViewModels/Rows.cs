@@ -22,9 +22,30 @@ internal static class Fmt
 }
 
 /// <summary>One row of the device grid.</summary>
-public sealed class DeviceRow(DeviceSummary d)
+public sealed class DeviceRow(DeviceSummary d, FreshnessInfo? freshness = null, ApprovalInfo? approval = null)
 {
     public DeviceSummary Summary => d;
+    public FreshnessInfo? Freshness => freshness;
+    public ApprovalInfo Approval => approval ?? new ApprovalInfo(ApprovalState.NoList, null, null, null);
+
+    /// <summary>new / active / stale / missing.</summary>
+    public string Status => freshness?.Label ?? d.Status;
+    public int StatusSort => freshness?.Status switch
+    {
+        FreshnessStatus.New => 0,
+        FreshnessStatus.Missing => 1,
+        FreshnessStatus.Stale => 2,
+        _ => 3,
+    };
+
+    public string Approved => Approval.Display;
+    public bool IsNotApproved => Approval.State == ApprovalState.NotApproved;
+
+    /// <summary>The /24 the device's address sits in, for grouping.</summary>
+    public string Subnet => System.Net.IPAddress.TryParse(d.BestPrimaryIp, out var ip)
+                            && ip.AddressFamily == System.Net.Sockets.AddressFamily.InterNetwork
+        ? Core.Model.Ipv4Network.FromAddress(ip, 24).ToString()
+        : "No IPv4 address";
     public string DeviceId => d.DeviceId;
     public string Ip => d.BestPrimaryIp ?? "";
     public long IpSortKey => d.IpSortKey;
@@ -35,7 +56,6 @@ public sealed class DeviceRow(DeviceSummary d)
     public string Vendor => Fmt.Mark(d.Vendor ?? "", d.IsEdited(InventoryFields.Manufacturer));
     public string Role => Fmt.Mark(Fmt.Title(d.DeviceRole), d.IsEdited(InventoryFields.Role));
     public bool HasEdits => d.HasEdits;
-    public string Status => d.Status;
     public int OpenPorts => d.OpenPortCount;
     public string FirstSeen => Fmt.When(d.FirstSeen);
     public DateTimeOffset FirstSeenSort => d.FirstSeen ?? DateTimeOffset.MinValue;
@@ -50,7 +70,9 @@ public sealed class DeviceRow(DeviceSummary d)
         || (d.BestHostname ?? "").Contains(search, StringComparison.OrdinalIgnoreCase)
         || Mac.Contains(search, StringComparison.OrdinalIgnoreCase)
         || Mac.Replace(":", "").Contains(search.Replace(":", "").Replace("-", ""), StringComparison.OrdinalIgnoreCase)
-        || Vendor.Contains(search, StringComparison.OrdinalIgnoreCase);
+        || Vendor.Contains(search, StringComparison.OrdinalIgnoreCase)
+        || Status.Equals(search, StringComparison.OrdinalIgnoreCase)
+        || (IsNotApproved && "not approved".Contains(search, StringComparison.OrdinalIgnoreCase));
 }
 
 public sealed record Fact(string Label, string Value);
@@ -70,16 +92,33 @@ public sealed record HistoryItem(string When, string Source, string Tool, string
 /// <summary>Everything the detail pane shows for the selected device.</summary>
 public sealed class DeviceDetailView
 {
-    public DeviceDetailView(DeviceDetail detail)
+    public DeviceDetailView(DeviceDetail detail, FreshnessInfo? freshness = null, ApprovalInfo? approval = null)
     {
         var d = detail.Device;
+        var a = approval ?? new ApprovalInfo(ApprovalState.NoList, null, null, null);
+        IsNotApproved = a.State == ApprovalState.NotApproved;
+        ApprovalText = a.State switch
+        {
+            ApprovalState.Approved => $"Approved (matched on {a.MatchedOn} {a.MatchedValue})",
+            ApprovalState.ApprovedByHostname => $"Approved by hostname ({a.MatchedValue})",
+            ApprovalState.NotApproved => "Not on the approved device list",
+            _ => "No approved list yet",
+        };
+        FreshnessText = freshness?.Status switch
+        {
+            FreshnessStatus.New => "New (first seen in the latest scan)",
+            FreshnessStatus.Missing => "Missing (not in the latest scan)",
+            FreshnessStatus.Stale => "Stale (not seen within the window)",
+            FreshnessStatus.Active => "Active",
+            _ => Fmt.Title(d.Status),
+        };
+        SeenText = freshness is null ? "" : $"{freshness.ScansSeen} of {freshness.ScansCovering} scans that covered it";
         Title = d.AssetName ?? d.BestHostname ?? d.BestFqdn ?? d.BestPrimaryIp ?? "Unnamed device";
         Subtitle = string.Join("  ·  ", new[] { d.BestHostname, d.BestPrimaryIp, d.BestFqdn }
             .Where(s => !string.IsNullOrEmpty(s) && s != Title).Distinct());
 
         Facts =
         [
-            new("Status", Fmt.Title(d.Status)),
             new("Role", Fmt.Mark(Fmt.Title(d.DeviceRole), d.IsEdited(InventoryFields.Role))
                         + (d.IsVirtual ? " (virtual" + (d.IsEdited(InventoryFields.Virtual) ? Fmt.Edited : "") + ")" : "")),
             new("MAC", Fmt.Dash(d.BestMac)),
@@ -93,6 +132,9 @@ public sealed class DeviceDetailView
         // Long values get a full-width row of their own.
         WideFacts =
         [
+            new("Status", FreshnessText),
+            new("Approved", ApprovalText),
+            new("Seen in", SeenText),
             new("OS", Fmt.Mark(Fmt.Dash(d.BestOs), d.IsEdited(InventoryFields.Os))),
             new("Device ID", d.DeviceId),
         ];
@@ -130,6 +172,10 @@ public sealed class DeviceDetailView
     }
 
     public string Title { get; }
+    public bool IsNotApproved { get; }
+    public string ApprovalText { get; }
+    public string FreshnessText { get; }
+    public string SeenText { get; }
     public string Subtitle { get; }
     public IReadOnlyList<Fact> Facts { get; }
     public IReadOnlyList<Fact> WideFacts { get; }

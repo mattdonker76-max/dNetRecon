@@ -24,7 +24,7 @@ fills them in this order:
 | 11 | Location | building / room / rack / location text |
 | 12 | Asset Type | device_role (auto, editable) |
 | 13 | Hardware Make/Model | manufacturer + model |
-| 14 | In Latest Scan | computed: present in the most recent scan of its subnet |
+| 14 | In Latest Scan | computed: seen in the most recent scan that covered its address |
 | 15 | Software/Database Vendor | deferred (software inventory) |
 | 16 | Software/Database Name & Version | deferred (software inventory) |
 | 17 | Patch Level | editable |
