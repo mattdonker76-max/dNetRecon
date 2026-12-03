@@ -40,6 +40,8 @@ coverage/
 # ---- App runtime data (portable mode stores DB + logs next to the exe) ----
 # Never commit scanned network data or logs — they can contain sensitive host info.
 data/
+# ...but not the Core source folder of the same name (git matches case-insensitively on Windows).
+!src/NetRecon.Core/Data/
 *.db
 *.db-shm
 *.db-wal
