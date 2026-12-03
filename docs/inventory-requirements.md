@@ -99,19 +99,61 @@ freshness window offers 7 days.
 
 ## 5. eMASS hardware and software lists
 
-No public copy of the column layout was found. Blank templates go in `docs/templates/emass/`
-(see the README there), and the eMASS export will be mapped to them exactly.
+Blank templates are in `docs/templates/emass/` (headers only; the sample rows they came with are
+kept in the git-ignored `local-only/`). Each is one sheet holding an Excel table.
+
+### Hardware list (sheet "HW Baseline", 21 columns)
+
+| # | Column | dNetRecon source |
+|---|---|---|
+| 1 | # | device_id (a GUID, as the sample uses) |
+| 2 | Component Type | Role / function (e.g. "DNS Server (Primary)") |
+| 3 | Asset Name | Asset name, else hostname |
+| 4 | Nickname | **new editable field**, else short hostname |
+| 5 | MAC Address | best_mac |
+| 6 | Asset IP Address | best_primary_ip |
+| 7 | Public Facing | Yes / No (editable) |
+| 8 | Public Facing FQDN | best_fqdn when public-facing |
+| 9 | Public Facing IP Address | IP when public-facing |
+| 10 | Public Facing URL(s) | **new editable field**; "N/A" when not public |
+| 11 | Virtual Asset? | Yes / No (auto, editable) |
+| 12 | Manufacturer | Manufacturer, else MAC vendor; "Virtual" for virtual assets (as the sample does) |
+| 13 | Model Number | Model; "Virtual" for virtual assets |
+| 14 | Serial Number | Serial identifier; "Virtual" for virtual assets |
+| 15 | Line Item Number | **new editable field** |
+| 16 | National Stock Number | **new editable field** |
+| 17 | OS/iOS/FW Version | OS name & version, else firmware |
+| 18 | Memory Size / Type | **new editable field** |
+| 19 | Location (P/C/S & Building) | Post/camp/station + building, room, rack |
+| 20 | Approval Status | Authorization status from the approved-device list (milestone 2) |
+| 21 | Critical Information System Asset? | **new editable Yes / No field** |
+
+### Software list (sheet "SW Baseline", 34 columns)
+
+`#`, Software Type, Software Vendor, Software Name, Version, Parent System, Subsystem, Network,
+Hosting Environment, Software Dependencies, Cryptographic Hash, In Service Data, IT Budget UII,
+Fiscal Year (FY), POP End Date, License or Contract, License Term, Cost per License, Total
+Licenses, Total License Cost, Licenses Used, License POC, License Renewal Date, License Expiration
+Date, Approval Status, Approval Date, Release Date, Maintenance Date, Retirement Date, End of
+Life/Support Date, Extended End of Life/Support Date, Critical Information System Asset?,
+Location, Purpose.
+
+Most of these are licensing and budget data that no scanner can see. Until software inventory
+exists, the export writes one row per distinct operating system found (vendor, name and version
+from nmap's OS/CPE match, Parent System and Network from the device's boundary and network) and
+leaves the licensing columns blank for the owner to fill in.
 
 ## 6. Resulting dNetRecon device fields
 
 | Group | Fields |
 |---|---|
-| Identity | Asset name, asset tag, serial #, property #, NetBIOS name |
-| Hardware | Role / asset type, manufacturer, model, virtual, firmware version |
+| Identity | Asset name, nickname, asset tag, serial #, property #, NetBIOS name |
+| Hardware | Role / asset type, manufacturer, model, virtual, firmware version, memory size / type, critical asset (yes/no) |
+| Procurement | Line item number, national stock number |
 | Software | OS name & version, patch level, baseline configuration, authenticated scan |
-| Network | VLAN / network ID, public-facing, connection point |
+| Network | VLAN / network ID, public-facing, public-facing URL(s), connection point |
 | Accountability | System / authorization boundary, system owner, application owner, function, diagram label |
-| Location | Building, room, rack, location text |
+| Location | Post/camp/station, building, room, rack, location text |
 | Lifecycle | End-of-life, date received, supplier, cost |
 | Notes | Comments |
 | Computed | IP, FQDN, MAC, first seen, last seen, in latest scan, authorization status |

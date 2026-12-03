@@ -57,3 +57,6 @@ appsettings.*.Local.json
 
 # ---- Local reference material that must never be published (e.g. filled eMASS exports) ----
 local-only/
+
+# Office lock files
+~$*
