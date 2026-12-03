@@ -1,0 +1,59 @@
+<Window x:Class="NetRecon.App.Windows.AboutWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:controls="clr-namespace:NetRecon.App.Controls"
+        Title="About dNetRecon" Icon="/Assets/AppIcon.ico"
+        Width="520" SizeToContent="Height" ResizeMode="NoResize" ShowInTaskbar="False"
+        WindowStartupLocation="CenterOwner"
+        Background="{StaticResource PanelBrush}" Foreground="{StaticResource TextPrimaryBrush}"
+        FontFamily="Segoe UI" TextOptions.TextFormattingMode="Display">
+    <StackPanel Margin="36,28,36,24">
+        <controls:DcwEye ShowEmblem="True" Width="150" Height="150" HorizontalAlignment="Center"
+                         AutomationProperties.Name="Donker Cyber Works emblem" />
+
+        <TextBlock Text="dNetRecon" Style="{StaticResource Wordmark}" FontSize="30" HorizontalAlignment="Center" Margin="0,10,0,0" />
+        <TextBlock Text="BY DONKER CYBER WORKS" Style="{StaticResource Byline}" FontSize="10.5" HorizontalAlignment="Center" Margin="0,2,0,0" />
+        <TextBlock x:Name="VersionText" FontSize="12.5" Foreground="{StaticResource TextSecondaryBrush}" HorizontalAlignment="Center" Margin="0,6,0,0" />
+
+        <Border BorderBrush="{StaticResource RowLineBrush}" BorderThickness="0,1,0,0" Margin="0,16,0,10" />
+
+        <Grid>
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="90" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
+            <Grid.Resources>
+                <Style TargetType="TextBlock">
+                    <Setter Property="FontSize" Value="12.5" />
+                    <Setter Property="Margin" Value="0,3" />
+                </Style>
+            </Grid.Resources>
+            <TextBlock Text="Website" Foreground="{StaticResource TextMutedBrush}" />
+            <Button Grid.Column="1" Content="donkercw.com" Style="{StaticResource LinkButton}" HorizontalAlignment="Left" Padding="0,3"
+                    Click="OnLink" Tag="https://donkercw.com" />
+            <TextBlock Grid.Row="1" Text="Contact" Foreground="{StaticResource TextMutedBrush}" />
+            <Button Grid.Row="1" Grid.Column="1" Content="info@donkercw.com" Style="{StaticResource LinkButton}" HorizontalAlignment="Left" Padding="0,3"
+                    Click="OnLink" Tag="mailto:info@donkercw.com" />
+            <TextBlock Grid.Row="2" Text="Source" Foreground="{StaticResource TextMutedBrush}" />
+            <Button Grid.Row="2" Grid.Column="1" Content="github.com/mattdonker76-max/dNetRecon" Style="{StaticResource LinkButton}"
+                    HorizontalAlignment="Left" Padding="0,3" Click="OnLink" Tag="https://github.com/mattdonker76-max/dNetRecon" />
+            <TextBlock Grid.Row="3" Text="Licence" Foreground="{StaticResource TextMutedBrush}" />
+            <TextBlock Grid.Row="3" Grid.Column="1" Text="All rights reserved (licence to be announced)" Foreground="{StaticResource TextSecondaryBrush}" />
+        </Grid>
+
+        <Border Background="{StaticResource InsetBrush}" BorderBrush="{StaticResource LineBrush}" BorderThickness="1" Padding="12,10" Margin="0,16,0,0">
+            <TextBlock TextWrapping="Wrap" FontSize="12" Foreground="{StaticResource TextSecondaryBrush}" LineHeight="17"
+                       Text="Only scan networks you own or are authorized to assess. Every scan records who ran it, when, and against what." />
+        </Border>
+
+        <Button Content="Third-party notices" Style="{StaticResource LinkButton}" FontSize="11.5" HorizontalAlignment="Center"
+                Margin="0,14,0,0" Click="OnNotices" />
+        <TextBlock Text="© 2026 Donker Cyber Works" FontSize="11.5" Foreground="{StaticResource TextMutedBrush}" HorizontalAlignment="Center" Margin="0,4,0,0" />
+    </StackPanel>
+</Window>

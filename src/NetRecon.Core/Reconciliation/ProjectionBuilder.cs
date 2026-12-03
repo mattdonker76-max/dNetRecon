@@ -1,6 +1,7 @@
 using Microsoft.Data.Sqlite;
 using NetRecon.Core.Classification;
 using NetRecon.Core.Data;
+using NetRecon.Core.Inventory;
 using NetRecon.Core.Model;
 
 namespace NetRecon.Core.Reconciliation;
@@ -20,6 +21,10 @@ namespace NetRecon.Core.Reconciliation;
 ///   mac             : most recently confirmed
 ///   os              : high-confidence nmap osmatch, then Nessus/ACAS, then AD, then the rest
 ///   open ports      : latest nmap run, else the latest run that checked ports
+///
+/// A manual value (an analyst's edit) outranks every scanner for role, OS,
+/// virtual, manufacturer and the inventory-only fields; reverting it falls
+/// back to the rules above.
 /// </remarks>
 public sealed class ProjectionBuilder(Database db, TimeSpan freshnessWindow)
 {
@@ -56,14 +61,17 @@ public sealed class ProjectionBuilder(Database db, TimeSpan freshnessWindow)
             .OrderByDescending(i => i.LastSeen, StringComparer.Ordinal)
             .FirstOrDefault()?.Value;
 
-        var (os, osConfidence) = BestOs(deviceId, tx);
+        var manual = DeviceEditor.Current(db, deviceId, tx);
+        string? Manual(string key) => manual.GetValueOrDefault(key)?.Value;
+
+        var (os, osConfidence) = Manual(InventoryFields.Os) is { } manualOs ? (manualOs, 100) : BestOs(deviceId, tx);
         var vendor = LatestObservation(deviceId, Attr.MacVendor, tx);
         var isGateway = LatestObservation(deviceId, Attr.IsGateway, tx) == "true";
         var ports = DeviceQueries.LatestOpenPorts(db, deviceId, tx)
             .Where(p => p.Protocol == "tcp").Select(p => p.Port).ToHashSet();
 
-        var role = RoleClassifier.Classify(new RoleEvidence(ports, os, vendor, isGateway));
-        var isVirtual = RoleClassifier.LooksVirtual(mac, vendor);
+        var role = Manual(InventoryFields.Role) ?? RoleClassifier.Classify(new RoleEvidence(ports, os, vendor, isGateway));
+        var isVirtual = Manual(InventoryFields.Virtual) is { } v ? v == "Yes" : RoleClassifier.LooksVirtual(mac, vendor);
 
         var lastSeen = db.Scalar("SELECT last_seen FROM device WHERE device_id = $id", tx, ("$id", deviceId)) as string;
         var fresh = lastSeen is not null && now - Database.ParseTimestamp(lastSeen) <= freshnessWindow;
@@ -72,13 +80,20 @@ public sealed class ProjectionBuilder(Database db, TimeSpan freshnessWindow)
             UPDATE device SET
                 best_hostname = $host, best_fqdn = $fqdn, best_primary_ip = $ip, best_mac = $mac,
                 best_os = $os, best_os_confidence = $osconf, device_role = $role, is_virtual = $virt,
+                is_public_facing = $public, authorization_boundary = $boundary, notes = $notes,
+                asset_name = $asset, manufacturer = $maker, model = $model, edited_fields = $edited,
                 status = CASE WHEN status IN ('retired','decommissioned') THEN status
                               WHEN $fresh = 1 THEN 'active' ELSE 'stale' END
             WHERE device_id = $id
             """, tx,
             ("$id", deviceId), ("$host", hostname), ("$fqdn", fqdn), ("$ip", ip), ("$mac", mac),
             ("$os", os), ("$osconf", osConfidence), ("$role", role), ("$virt", isVirtual ? 1 : 0),
-            ("$fresh", fresh ? 1 : 0));
+            ("$fresh", fresh ? 1 : 0),
+            ("$public", Manual(InventoryFields.PublicFacing) == "Yes" ? 1 : 0),
+            ("$boundary", Manual(InventoryFields.SystemBoundary)), ("$notes", Manual(InventoryFields.Notes)),
+            ("$asset", Manual(InventoryFields.AssetName)), ("$maker", Manual(InventoryFields.Manufacturer) ?? vendor),
+            ("$model", Manual(InventoryFields.Model)),
+            ("$edited", manual.Count == 0 ? null : string.Join(",", manual.Keys.Order(StringComparer.Ordinal))));
     }
 
     private static int NameRank(IdRow i) =>
@@ -112,7 +127,7 @@ public sealed class ProjectionBuilder(Database db, TimeSpan freshnessWindow)
         using var cmd = db.Command("""
             SELECT o.value, COALESCE(o.confidence, 0) AS conf, s.source_type, o.observed_at
             FROM observation o JOIN scan_run s ON s.scan_run_id = o.scan_run_id
-            WHERE o.device_id = $id AND o.attribute = 'os' AND o.value IS NOT NULL
+            WHERE o.device_id = $id AND o.attribute = 'os' AND o.value IS NOT NULL AND s.source_type <> 'manual'
             """, tx);
         cmd.Parameters.AddWithValue("$id", deviceId);
 

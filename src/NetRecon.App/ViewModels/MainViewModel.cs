@@ -1,4 +1,4 @@
-using System.Collections.ObjectModel;
+﻿using System.Collections.ObjectModel;
 using System.ComponentModel;
 using System.IO;
 using System.Net.Http;
@@ -7,6 +7,8 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using NetRecon.App.Services;
 using NetRecon.Core.Data;
+using NetRecon.Core.Exports;
+using NetRecon.Core.Inventory;
 using NetRecon.Core.Model;
 using NetRecon.Core.Reconciliation;
 using NetRecon.Core.Vendors;
@@ -45,6 +47,8 @@ public sealed partial class MainViewModel : ObservableObject
 
         _networkLabel = settings.NetworkLabel;
         _checkPorts = settings.CheckPorts;
+        _customTargetText = settings.CustomTarget ?? "";
+        _isCustomTarget = settings.UseCustomTarget;
 
         DevicesView = CollectionViewSource.GetDefaultView(Devices);
         DevicesView.Filter = o => string.IsNullOrWhiteSpace(SearchText) || ((DeviceRow)o).Matches(SearchText.Trim());
@@ -61,6 +65,33 @@ public sealed partial class MainViewModel : ObservableObject
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(QuickScanCommand), nameof(NmapScanCommand))]
     private LocalNetwork? _selectedLocalNetwork;
+
+    /// <summary>True when scanning a typed target instead of a connected network.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsConnectedTarget))]
+    [NotifyCanExecuteChangedFor(nameof(QuickScanCommand), nameof(NmapScanCommand))]
+    private bool _isCustomTarget;
+
+    public bool IsConnectedTarget
+    {
+        get => !IsCustomTarget;
+        set => IsCustomTarget = !value;
+    }
+
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(QuickScanCommand), nameof(NmapScanCommand))]
+    private string _customTargetText;
+
+    /// <summary>
+    /// "I am authorized to assess this target". Never remembered: unticked at
+    /// start-up and whenever the target text changes. Recorded with each scan.
+    /// </summary>
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(QuickScanCommand), nameof(NmapScanCommand))]
+    private bool _authorizedToAssess;
+
+    [ObservableProperty] private string _customTargetNote = "";
+    [ObservableProperty] private bool _customTargetNoteIsWarning;
 
     [ObservableProperty]
     private string _networkLabel;
@@ -79,7 +110,7 @@ public sealed partial class MainViewModel : ObservableObject
 
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(QuickScanCommand), nameof(NmapScanCommand), nameof(ImportNmapCommand),
-        nameof(DownloadVendorsCommand), nameof(CancelCommand))]
+        nameof(DownloadVendorsCommand), nameof(CancelCommand), nameof(EditDeviceCommand), nameof(ExportTargetsCommand))]
     private bool _isBusy;
 
     [ObservableProperty] private string _statusText = "Ready.";
@@ -102,6 +133,8 @@ public sealed partial class MainViewModel : ObservableObject
 
     public string DataFolderText { get; }
 
+    public string FooterText => Windows.AppInfo.Footer;
+
     // ----- Startup -----
 
     public void Initialize()
@@ -109,6 +142,7 @@ public sealed partial class MainViewModel : ObservableObject
         LoadVendors();
         DetectNmap();
         LoadLocalNetworks();
+        UpdateCustomTargetNote();
         Refresh();
     }
 
@@ -148,6 +182,7 @@ public sealed partial class MainViewModel : ObservableObject
         foreach (var n in Ingest.Sweep.LocalNetworks.Discover())
             LocalNetworks.Add(n);
         SelectedLocalNetwork = LocalNetworks.FirstOrDefault(n => n.IsPrivate) ?? LocalNetworks.FirstOrDefault();
+        UpdateCustomTargetNote();
         if (LocalNetworks.Count == 0)
             StatusText = "No connected IPv4 network found. Connect to a network to scan, or import an nmap XML file.";
     }
@@ -173,6 +208,68 @@ public sealed partial class MainViewModel : ObservableObject
         Refresh();
     }
 
+    partial void OnIsCustomTargetChanged(bool value)
+    {
+        _settings.UseCustomTarget = value;
+        _settings.Save(_location.SettingsPath);
+        UpdateCustomTargetNote();
+    }
+
+    partial void OnCustomTargetTextChanged(string value)
+    {
+        AuthorizedToAssess = false;
+        _settings.CustomTarget = value.Trim();
+        _settings.Save(_location.SettingsPath);
+        UpdateCustomTargetNote();
+    }
+
+    partial void OnAuthorizedToAssessChanged(bool value) => UpdateCustomTargetNote();
+
+    /// <summary>Parses the typed target for the scan type about to run; null with a note when it cannot be used.</summary>
+    private ScanTarget? ParseCustomTarget(int maxAddresses, out string problem)
+    {
+        if (!ScanTarget.TryParse(CustomTargetText, maxAddresses, out var target, out problem))
+            return null;
+        if (target!.HasPublic && !AuthorizedToAssess)
+        {
+            problem = "Includes public addresses: tick the authorization box to scan them.";
+            return null;
+        }
+        return target;
+    }
+
+    private void UpdateCustomTargetNote()
+    {
+        if (string.IsNullOrWhiteSpace(CustomTargetText))
+        {
+            CustomTargetNote = "An address (10.20.0.5), a network (10.20.0.0/24) or a range (10.20.0.1-50). Separate several with commas.";
+            CustomTargetNoteIsWarning = false;
+            return;
+        }
+
+        var target = ParseCustomTarget(ScanTarget.NmapMaxAddresses, out var problem);
+        if (target is null)
+        {
+            CustomTargetNote = problem;
+            CustomTargetNoteIsWarning = true;
+            return;
+        }
+
+        var attached = LocalNetworks.Where(n => target.Addresses.Any(n.Attached.Contains)).ToList();
+        var routed = target.Addresses.Count(a => !attached.Any(n => n.Attached.Contains(a)));
+        var parts = new List<string> { $"{target.Count:N0} address{(target.Count == 1 ? "" : "es")}" };
+        if (routed > 0)
+            parts.Add(routed == target.Count
+                ? "routed network: ping and port checks only, no MAC addresses"
+                : $"{routed:N0} routed (no MAC addresses)");
+        if (target.HasPublic)
+            parts.Add("includes public addresses, authorization recorded");
+        if (target.Count > ScanTarget.SweepMaxAddresses)
+            parts.Add($"over {ScanTarget.SweepMaxAddresses:N0}: nmap only");
+        CustomTargetNote = string.Join("  ·  ", parts);
+        CustomTargetNoteIsWarning = target.Count > ScanTarget.SweepMaxAddresses;
+    }
+
     partial void OnCheckPortsChanged(bool value)
     {
         _settings.CheckPorts = value;
@@ -183,6 +280,7 @@ public sealed partial class MainViewModel : ObservableObject
 
     partial void OnSelectedDeviceChanged(DeviceRow? value)
     {
+        EditDeviceCommand.NotifyCanExecuteChanged();
         if (value is null)
         {
             Detail = null;
@@ -196,11 +294,19 @@ public sealed partial class MainViewModel : ObservableObject
 
     // ----- Commands -----
 
-    private bool CanScan() => !IsBusy && SelectedLocalNetwork is not null;
+    private bool CanScan() => !IsBusy && (IsCustomTarget
+        ? ParseCustomTarget(ScanTarget.SweepMaxAddresses, out _) is not null
+        : SelectedLocalNetwork is not null);
 
     [RelayCommand(CanExecute = nameof(CanScan))]
     private async Task QuickScanAsync()
     {
+        if (IsCustomTarget)
+        {
+            await QuickScanCustomAsync();
+            return;
+        }
+
         var target = SelectedLocalNetwork!;
         if (SweepScanner.Refusal(target) is { } refusal)
         {
@@ -231,11 +337,48 @@ public sealed partial class MainViewModel : ObservableObject
         });
     }
 
-    private bool CanNmapScan() => CanScan() && NmapAvailable;
+    private async Task QuickScanCustomAsync()
+    {
+        var target = ParseCustomTarget(ScanTarget.SweepMaxAddresses, out var problem);
+        if (target is null)
+        {
+            _dialogs.Error("Cannot scan that target", problem);
+            return;
+        }
+
+        var attested = AuthorizedToAssess;
+        var attached = LocalNetworks.ToList();
+        await RunBusyAsync($"Scanning {target.Text}...", async ct =>
+        {
+            var progress = new Progress<SweepProgress>(p =>
+            {
+                ProgressIndeterminate = false;
+                ProgressMaximum = Math.Max(1, p.Total);
+                ProgressValue = p.Done;
+                StatusText = $"{p.Phase}: {p.Done} of {p.Total}";
+            });
+
+            var result = await new SweepScanner(_vendors).ScanTargetAsync(target, attached, CheckPorts, attested, progress, ct);
+
+            StatusText = "Saving evidence and reconciling...";
+            ProgressIndeterminate = true;
+            return await Task.Run(() => Reconcile(result, Artifacts.WriteSweep(result, _location.ArtifactDirectory)), ct);
+        });
+    }
+
+    private bool CanNmapScan() => NmapAvailable && !IsBusy && (IsCustomTarget
+        ? ParseCustomTarget(ScanTarget.NmapMaxAddresses, out _) is not null
+        : SelectedLocalNetwork is not null);
 
     [RelayCommand(CanExecute = nameof(CanNmapScan))]
     private async Task NmapScanAsync()
     {
+        if (IsCustomTarget)
+        {
+            await NmapScanCustomAsync();
+            return;
+        }
+
         var target = SelectedLocalNetwork!;
         if (SweepScanner.Refusal(target) is { } refusal)
         {
@@ -257,6 +400,39 @@ public sealed partial class MainViewModel : ObservableObject
             return await Task.Run(() =>
             {
                 var result = NmapXmlParser.ParseFile(xmlPath);
+                return Reconcile(result, new RawArtifact(xmlPath, Artifacts.Sha256(xmlPath)));
+            }, ct);
+        });
+    }
+
+    private async Task NmapScanCustomAsync()
+    {
+        var target = ParseCustomTarget(ScanTarget.NmapMaxAddresses, out var problem);
+        if (target is null)
+        {
+            _dialogs.Error("Cannot scan that target", problem);
+            return;
+        }
+
+        var attested = AuthorizedToAssess;
+        var nmap = _nmap!;
+        await RunBusyAsync($"Running nmap against {target.Text}...", async ct =>
+        {
+            ProgressIndeterminate = true;
+            Directory.CreateDirectory(_location.ArtifactDirectory);
+            var stamp = $"{DateTime.UtcNow:yyyyMMdd-HHmmss}";
+            var listPath = Path.Combine(_location.ArtifactDirectory, $"{stamp}-nmap-targets.txt");
+            var xmlPath = Path.Combine(_location.ArtifactDirectory, $"{stamp}-nmap.xml");
+            await File.WriteAllLinesAsync(listPath, target.Specs, ct);
+            var progress = new Progress<string>(line => StatusText = "nmap: " + line);
+
+            await NmapRunner.RunListAsync(nmap, listPath, xmlPath, progress, ct);
+
+            StatusText = "Parsing and reconciling nmap results...";
+            return await Task.Run(() =>
+            {
+                var parsed = NmapXmlParser.ParseFile(xmlPath);
+                var result = parsed with { Run = parsed.Run with { TargetScope = target.Text, AuthorizationAttested = attested } };
                 return Reconcile(result, new RawArtifact(xmlPath, Artifacts.Sha256(xmlPath)));
             }, ct);
         });
@@ -313,6 +489,76 @@ public sealed partial class MainViewModel : ObservableObject
 
     [RelayCommand]
     private void OpenDataFolder() => _dialogs.OpenFolder(_location.Root);
+
+    [RelayCommand]
+    private void About() => _dialogs.About();
+
+    private bool CanEditDevice() => !IsBusy && SelectedDevice is not null;
+
+    [RelayCommand(CanExecute = nameof(CanEditDevice))]
+    private void EditDevice()
+    {
+        var deviceId = SelectedDevice!.DeviceId;
+        DeviceDetail? detail;
+        lock (_dbGate)
+            detail = DeviceQueries.Detail(_db, deviceId);
+        if (detail is null)
+            return;
+
+        var vm = new EditDeviceViewModel(detail, changes =>
+        {
+            lock (_dbGate)
+                return new DeviceEditor(_db).Save(deviceId, changes, Environment.UserName);
+        });
+
+        if (_dialogs.EditDevice(vm))
+        {
+            Refresh();
+            StatusText = $"Saved changes to {vm.Title}.";
+        }
+    }
+
+    private bool CanExportTargets() => !IsBusy && Devices.Count > 0;
+
+    [RelayCommand(CanExecute = nameof(CanExportTargets))]
+    private void ExportTargets()
+    {
+        var shown = DevicesView.Cast<DeviceRow>().Select(r => r.Summary).ToList();
+        var all = Devices.Select(r => r.Summary).ToList();
+        var network = NetworkLabel.Trim();
+        var options = new ExportTargetsViewModel(shown.Count, all.Count, network);
+        if (!_dialogs.ExportTargets(options))
+            return;
+
+        var path = _dialogs.SaveFile("Export scan targets", "Text file (*.txt)|*.txt",
+            $"{network}-scan-targets-{DateTime.Now:yyyyMMdd}.txt");
+        if (path is null)
+            return;
+
+        var roles = new HashSet<string>();
+        if (options.ExcludePrinters) roles.Add(DeviceRole.Printer);
+        if (options.ExcludeNetwork) roles.Add(DeviceRole.Network);
+        if (options.ExcludeUnknown) roles.Add(DeviceRole.Unknown);
+
+        var filter = new TargetListOptions(options.ActiveOnly, options.ExcludeThisPc, roles, options.WriteHostnames,
+            options.ShownOnly
+                ? (string.IsNullOrWhiteSpace(SearchText) ? "devices shown" : $"devices matching \"{SearchText.Trim()}\"")
+                : "all devices");
+        try
+        {
+            TargetListResult result;
+            lock (_dbGate)
+                result = TargetListExport.Write(_db, network, options.ShownOnly ? shown : all, filter, path, Environment.UserName);
+            StatusText = result.Describe();
+            if (result.AddressCount == 0)
+                _dialogs.Info("Nothing exported", "No devices matched the filter, so the file is empty. Try including stale devices or all devices.");
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            Log.Warning(ex, "Target export failed");
+            _dialogs.Error("Could not write the file", ex.Message);
+        }
+    }
 
     [RelayCommand]
     private void RefreshNetworks() => LoadLocalNetworks();
@@ -404,5 +650,6 @@ public sealed partial class MainViewModel : ObservableObject
         DevicesWithOpenPorts = list.Count(d => d.OpenPortCount > 0);
 
         SelectedDevice = selectedId is null ? null : Devices.FirstOrDefault(d => d.DeviceId == selectedId);
+        ExportTargetsCommand.NotifyCanExecuteChanged();
     }
 }

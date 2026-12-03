@@ -79,8 +79,21 @@ public static partial class NmapRunner
     /// The default arguments are a fast TCP scan of the 100 most common ports
     /// with light service detection. Cancelling kills nmap.
     /// </summary>
-    public static async Task RunAsync(NmapInstall nmap, string target, string xmlOutputPath, IProgress<string>? progress,
-        CancellationToken ct)
+    public static Task RunAsync(NmapInstall nmap, string target, string xmlOutputPath, IProgress<string>? progress,
+        CancellationToken ct) =>
+        RunCoreAsync(nmap, [target], xmlOutputPath, progress, ct);
+
+    /// <summary>
+    /// Runs nmap against every target in <paramref name="targetListPath"/>
+    /// (one spec per line, nmap -iL), for typed targets that may hold several
+    /// ranges. The list file is kept with the scan evidence.
+    /// </summary>
+    public static Task RunListAsync(NmapInstall nmap, string targetListPath, string xmlOutputPath, IProgress<string>? progress,
+        CancellationToken ct) =>
+        RunCoreAsync(nmap, ["-iL", targetListPath], xmlOutputPath, progress, ct);
+
+    private static async Task RunCoreAsync(NmapInstall nmap, IReadOnlyList<string> targetArgs, string xmlOutputPath,
+        IProgress<string>? progress, CancellationToken ct)
     {
         var psi = new ProcessStartInfo(nmap.Path)
         {
@@ -89,7 +102,7 @@ public static partial class NmapRunner
             UseShellExecute = false,
             CreateNoWindow = true,
         };
-        foreach (var arg in new[] { "-F", "-T4", "-sV", "--version-light", "--stats-every", "5s", "-oX", xmlOutputPath, target })
+        foreach (var arg in new[] { "-F", "-T4", "-sV", "--version-light", "--stats-every", "5s", "-oX", xmlOutputPath }.Concat(targetArgs))
             psi.ArgumentList.Add(arg);
 
         Log.Information("Running nmap: {Path} {Args}", nmap.Path, string.Join(' ', psi.ArgumentList));

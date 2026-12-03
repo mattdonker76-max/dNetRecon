@@ -192,3 +192,35 @@ Recorded so they are not relitigated by accident. Ask Matt before reversing any 
 - **MAC vendors:** the IEEE `oui.csv` is downloaded on request into the data folder, not shipped.
 - **Raw artifacts:** imported XML is copied into `data/artifacts/`; sweep results are written as
   JSON there. Both are hashed (SHA-256) into `scan_run`.
+
+## 10. Decisions made in the 0.2 small wins (2026-12-02)
+
+- **Typed targets** (`Core/Model/ScanTarget.cs`): single IP, CIDR, `a.b.c.x-y` and full-address
+  ranges, comma separated. Public (non-RFC 1918) addresses only when the operator ticks "I am
+  authorized to assess this target"; the box is unticked by default, never saved in settings,
+  and clears when the target text changes. The tick is stored in `scan_run.authorization_attested`
+  (who and when are the run's operator and started_at). Loopback, link-local, multicast, 0/8 and
+  240/4 are always refused. Caps: sweep 1,024 addresses, nmap a /16.
+- **Routed targets** get ping plus the TCP check, no ARP and no MACs. With port checks on, a
+  routed host that ignores ping is still found if a common port answers (`discovered_by = tcp`).
+- **nmap typed targets** are passed with `-iL`; the target list file is kept in `artifacts/`.
+- **Manual inventory editing** (`Core/Inventory`): 38 fields from FedRAMP IIW, CM-8, IR 8011-2
+  and the eMASS hardware list, listed in `InventoryFields.All`. Each save is a `scan_run` of
+  source `manual` plus one append-only observation per changed field, and a `manual_override`
+  merge_log row. A manual value outranks every scanner in the projection. Revert appends an
+  observation with a NULL value; the latest manual observation per attribute decides.
+  Asset tag and serial are also written as `manual` identifiers, and a value already held by
+  another device in the same network is refused (no duplicate accounting).
+- **Schema v2** adds `scan_run.authorization_attested`, device projection columns `asset_name`,
+  `manufacturer`, `model`, `edited_fields`, the `export_log` table, and recreates the
+  `export_mapping` view to prefer the asset name.
+- **Scan-target export** (`Core/Exports/TargetListExport.cs`): one IPv4 per line, numeric order,
+  no duplicates, UTF-8 without BOM, CRLF. Optional `-hostnames` file. Every export goes to
+  `export_log` with its filter and SHA-256.
+- **Branding:** vector DCW eye in the header and full emblem in About (`Controls/DcwEye.cs`,
+  dScribe geometry, rounder lid). The pupil follows the cursor anywhere on screen by polling
+  `GetCursorPos` about 30 times a second (no hooks); it blinks every 4 to 7 seconds and on any
+  mouse click, and stays still when Windows animations are off. Wordmark in Tektur SemiBold,
+  embedded with its OFL licence (shown under About, Third-party notices). Version 0.2.0.
+- **eMASS templates:** blank, header-only copies in `docs/templates/emass/`; sample rows are kept
+  only in the git-ignored `local-only/`.

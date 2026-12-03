@@ -5,6 +5,7 @@
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         xmlns:vm="clr-namespace:NetRecon.App.ViewModels"
         xmlns:local="clr-namespace:NetRecon.App"
+        xmlns:controls="clr-namespace:NetRecon.App.Controls"
         mc:Ignorable="d"
         d:DataContext="{d:DesignInstance vm:MainViewModel}"
         Title="dNetRecon" Icon="Assets/AppIcon.ico"
@@ -39,15 +40,24 @@
                 <ColumnDefinition Width="*" />
                 <ColumnDefinition Width="Auto" />
             </Grid.ColumnDefinitions>
-            <Image Source="Assets/NavMark.png" Width="34" Height="34" Margin="0,0,12,0" VerticalAlignment="Center" />
+            <controls:DcwEye Width="74" Height="37" Margin="0,0,14,0" VerticalAlignment="Center"
+                             AutomationProperties.Name="Donker Cyber Works eye" />
             <StackPanel Grid.Column="1" VerticalAlignment="Center">
-                <TextBlock Text="dNetRecon" Style="{StaticResource TitleText}" />
+                <StackPanel Orientation="Horizontal">
+                    <TextBlock Text="dNetRecon" Style="{StaticResource Wordmark}" VerticalAlignment="Bottom" />
+                    <TextBlock Text="BY DONKER CYBER WORKS" Style="{StaticResource Byline}" VerticalAlignment="Bottom" Margin="12,0,0,5" />
+                </StackPanel>
                 <TextBlock Text="Network discovery and device correlation" Style="{StaticResource SubtitleText}" />
             </StackPanel>
-            <StackPanel Grid.Column="2" VerticalAlignment="Center">
-                <TextBlock Text="NETWORK / ENCLAVE" Style="{StaticResource LabelText}" />
-                <TextBox Width="170" Text="{Binding NetworkLabel, UpdateSourceTrigger=LostFocus}"
-                         ToolTip="Scans are recorded under this label, and devices are never merged across labels (e.g. NIPR, DREN, LAB, HOME). Press Tab to apply." />
+            <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
+                <StackPanel>
+                    <TextBlock Text="NETWORK / ENCLAVE" Style="{StaticResource LabelText}" />
+                    <TextBox Width="170" Text="{Binding NetworkLabel, UpdateSourceTrigger=LostFocus}"
+                             ToolTip="Scans are recorded under this label, and devices are never merged across labels (e.g. NIPR, DREN, LAB, HOME). Press Tab to apply." />
+                </StackPanel>
+                <Button Content="&#xE946;" FontFamily="Segoe MDL2 Assets" FontSize="14" Width="32" Height="30" Padding="0"
+                        Margin="8,0,0,0" VerticalAlignment="Bottom" Command="{Binding AboutCommand}"
+                        ToolTip="About dNetRecon" AutomationProperties.Name="About dNetRecon" />
             </StackPanel>
         </Grid>
 
@@ -61,30 +71,67 @@
                 </Grid.ColumnDefinitions>
 
                 <StackPanel Orientation="Horizontal">
-                    <StackPanel>
-                        <TextBlock Text="LOCAL NETWORK" Style="{StaticResource LabelText}" />
-                        <StackPanel Orientation="Horizontal">
-                            <ComboBox Width="300" ItemsSource="{Binding LocalNetworks}"
-                                      SelectedItem="{Binding SelectedLocalNetwork}" IsEnabled="{Binding IsBusy, Converter={StaticResource InverseBool}}">
-                                <ComboBox.ItemTemplate>
-                                    <DataTemplate>
-                                        <TextBlock Text="{Binding Display}" />
-                                    </DataTemplate>
-                                </ComboBox.ItemTemplate>
-                            </ComboBox>
-                            <Button Content="&#x21BB;" Padding="9,5" Margin="4,0,0,0" Command="{Binding RefreshNetworksCommand}"
-                                    ToolTip="Re-detect connected networks" />
+                    <StackPanel Width="380">
+                        <TextBlock Text="TARGET" Style="{StaticResource LabelText}" />
+                        <StackPanel Orientation="Horizontal" Margin="0,0,0,6" IsEnabled="{Binding IsBusy, Converter={StaticResource InverseBool}}">
+                            <RadioButton Content="Connected network" Style="{StaticResource SegmentButton}" GroupName="target"
+                                         IsChecked="{Binding IsConnectedTarget}" />
+                            <RadioButton Content="Custom target" Style="{StaticResource SegmentButton}" GroupName="target" Margin="-1,0,0,0"
+                                         IsChecked="{Binding IsCustomTarget}" />
                         </StackPanel>
-                        <TextBlock Text="{Binding SweepNote}" Style="{StaticResource SubtitleText}" Margin="0,4,0,0" />
+
+                        <!-- Connected network -->
+                        <StackPanel Visibility="{Binding IsConnectedTarget, Converter={StaticResource BoolToVis}}">
+                            <StackPanel Orientation="Horizontal">
+                                <ComboBox Width="340" ItemsSource="{Binding LocalNetworks}" AutomationProperties.Name="Connected network"
+                                          SelectedItem="{Binding SelectedLocalNetwork}" IsEnabled="{Binding IsBusy, Converter={StaticResource InverseBool}}">
+                                    <ComboBox.ItemTemplate>
+                                        <DataTemplate>
+                                            <TextBlock Text="{Binding Display}" />
+                                        </DataTemplate>
+                                    </ComboBox.ItemTemplate>
+                                </ComboBox>
+                                <Button Content="&#x21BB;" Padding="9,5" Margin="4,0,0,0" Command="{Binding RefreshNetworksCommand}"
+                                        ToolTip="Re-detect connected networks" AutomationProperties.Name="Re-detect connected networks" />
+                            </StackPanel>
+                            <TextBlock Text="{Binding SweepNote}" Style="{StaticResource SubtitleText}" Margin="0,4,0,0" TextWrapping="Wrap" />
+                        </StackPanel>
+
+                        <!-- Custom target -->
+                        <StackPanel Visibility="{Binding IsCustomTarget, Converter={StaticResource BoolToVis}}">
+                            <TextBox Width="380" HorizontalAlignment="Left" AutomationProperties.Name="Custom target"
+                                     Text="{Binding CustomTargetText, UpdateSourceTrigger=PropertyChanged}"
+                                     IsEnabled="{Binding IsBusy, Converter={StaticResource InverseBool}}"
+                                     ToolTip="An address (10.20.0.5), a network (10.20.0.0/24) or a range (10.20.0.1-50 or 10.20.0.1-10.20.0.50). Separate several with commas." />
+                            <TextBlock x:Name="CustomNote" Text="{Binding CustomTargetNote}" FontSize="12" Margin="0,4,0,0" TextWrapping="Wrap">
+                                <TextBlock.Style>
+                                    <Style TargetType="TextBlock" BasedOn="{StaticResource SubtitleText}">
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding CustomTargetNoteIsWarning}" Value="True">
+                                                <Setter Property="Foreground" Value="{StaticResource WarningBrush}" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </TextBlock.Style>
+                            </TextBlock>
+                            <CheckBox IsChecked="{Binding AuthorizedToAssess}" Margin="0,6,0,0" AutomationProperties.Name="I am authorized to assess this target"
+                                      IsEnabled="{Binding IsBusy, Converter={StaticResource InverseBool}}"
+                                      ToolTip="Required for public addresses. Your name, the time and the target are recorded with the scan.">
+                                <TextBlock TextWrapping="Wrap" Width="350"
+                                           Text="I am authorized to assess this target (required for public addresses, recorded with the scan)" />
+                            </CheckBox>
+                        </StackPanel>
                     </StackPanel>
 
-                    <StackPanel Orientation="Horizontal" VerticalAlignment="Top" Margin="16,17,0,0">
+                    <StackPanel Orientation="Horizontal" VerticalAlignment="Top" Margin="16,53,0,0">
                         <Button Content="Quick scan" Style="{StaticResource PrimaryButton}" Command="{Binding QuickScanCommand}"
                                 ToolTip="Ping and ARP sweep of the selected network, with reverse DNS and a check of common ports. No install or admin rights needed." />
                         <Button Content="nmap scan" Margin="8,0,0,0" Command="{Binding NmapScanCommand}"
                                 ToolTip="Run nmap (top 100 ports, service detection) against the selected network and import the results." />
                         <Button Content="Import nmap XML..." Margin="8,0,0,0" Command="{Binding ImportNmapCommand}"
                                 ToolTip="Import results from nmap -oX, from this or any other machine." />
+                        <Button Content="Export scan targets..." Margin="8,0,0,0" Command="{Binding ExportTargetsCommand}"
+                                ToolTip="Write discovered IP addresses, one per line, for Nessus, ACAS, OpenVAS or Qualys." />
                         <Button Content="Cancel" Margin="8,0,0,0" Command="{Binding CancelCommand}"
                                 Visibility="{Binding IsBusy, Converter={StaticResource BoolToVis}}" />
                         <CheckBox Content="Check common ports" Margin="16,0,0,0" IsChecked="{Binding CheckPorts}"
@@ -92,10 +139,10 @@
                     </StackPanel>
                 </StackPanel>
 
-                <StackPanel Grid.Column="2" VerticalAlignment="Top">
+                <StackPanel Grid.Column="2" VerticalAlignment="Top" Margin="0,36,0,0">
                     <TextBlock Text="SEARCH" Style="{StaticResource LabelText}" />
                     <TextBox Width="240" Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged}"
-                             ToolTip="Filter by IP, hostname, FQDN, MAC or vendor" />
+                             ToolTip="Filter by IP, asset name, hostname, FQDN, MAC or vendor" AutomationProperties.Name="Search devices" />
                 </StackPanel>
             </Grid>
         </Border>
@@ -159,13 +206,13 @@
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="*" MinWidth="500" />
                 <ColumnDefinition Width="8" />
-                <ColumnDefinition Width="440" MinWidth="320" />
+                <ColumnDefinition Width="470" MinWidth="320" />
             </Grid.ColumnDefinitions>
 
-            <DataGrid ItemsSource="{Binding DevicesView}" SelectedItem="{Binding SelectedDevice}">
+            <DataGrid ItemsSource="{Binding DevicesView}" SelectedItem="{Binding SelectedDevice}" MouseDoubleClick="OnDeviceDoubleClick">
                 <DataGrid.Columns>
                     <DataGridTextColumn Header="IP ADDRESS" Binding="{Binding Ip}" SortMemberPath="IpSortKey" Width="115" />
-                    <DataGridTextColumn Header="HOSTNAME" Binding="{Binding Name}" Width="1.1*" />
+                    <DataGridTextColumn Header="NAME" Binding="{Binding Name}" Width="1.1*" />
                     <DataGridTextColumn Header="MAC" Binding="{Binding Mac}" Width="150" FontFamily="Consolas" />
                     <DataGridTextColumn Header="VENDOR" Binding="{Binding Vendor}" Width="1.2*" />
                     <DataGridTextColumn Header="ROLE" Binding="{Binding Role}" Width="95" />
@@ -206,27 +253,73 @@
                             <RowDefinition Height="*" />
                         </Grid.RowDefinitions>
 
-                        <StackPanel>
-                            <TextBlock Text="{Binding Title}" FontSize="18" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
-                            <TextBlock Text="{Binding Subtitle}" Style="{StaticResource SubtitleText}" Margin="0,2,0,10" />
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <StackPanel>
+                                <TextBlock Text="{Binding Title}" FontSize="18" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                                <TextBlock Text="{Binding Subtitle}" Style="{StaticResource SubtitleText}" Margin="0,2,0,10" TextTrimming="CharacterEllipsis" />
+                            </StackPanel>
+                            <Button Grid.Column="1" Content="Edit..." VerticalAlignment="Top" Margin="8,0,0,0"
+                                    Command="{Binding DataContext.EditDeviceCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                    ToolTip="Set the asset name, role, manufacturer, owner, location and other inventory details" />
+                        </Grid>
+
+                        <StackPanel Grid.Row="1" Margin="0,0,0,12">
+                            <ItemsControl ItemsSource="{Binding Facts}">
+                                <ItemsControl.ItemsPanel>
+                                    <ItemsPanelTemplate>
+                                        <UniformGrid Columns="2" />
+                                    </ItemsPanelTemplate>
+                                </ItemsControl.ItemsPanel>
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <Grid Margin="0,0,10,0">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="70" />
+                                                <ColumnDefinition Width="*" />
+                                            </Grid.ColumnDefinitions>
+                                            <TextBlock Text="{Binding Label}" Style="{StaticResource FactLabel}" />
+                                            <TextBlock Grid.Column="1" Text="{Binding Value}" Style="{StaticResource FactValue}"
+                                                       TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" ToolTip="{Binding Value}" />
+                                        </Grid>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                            <ItemsControl ItemsSource="{Binding WideFacts}">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <Grid>
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="70" />
+                                                <ColumnDefinition Width="*" />
+                                            </Grid.ColumnDefinitions>
+                                            <TextBlock Text="{Binding Label}" Style="{StaticResource FactLabel}" />
+                                            <TextBlock Grid.Column="1" Text="{Binding Value}" Style="{StaticResource FactValue}" />
+                                        </Grid>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
                         </StackPanel>
 
-                        <ItemsControl Grid.Row="1" ItemsSource="{Binding Facts}" Margin="0,0,0,12">
-                            <ItemsControl.ItemTemplate>
-                                <DataTemplate>
-                                    <Grid>
-                                        <Grid.ColumnDefinitions>
-                                            <ColumnDefinition Width="90" />
-                                            <ColumnDefinition Width="*" />
-                                        </Grid.ColumnDefinitions>
-                                        <TextBlock Text="{Binding Label}" Style="{StaticResource FactLabel}" />
-                                        <TextBlock Grid.Column="1" Text="{Binding Value}" Style="{StaticResource FactValue}" />
-                                    </Grid>
-                                </DataTemplate>
-                            </ItemsControl.ItemTemplate>
-                        </ItemsControl>
-
                         <TabControl Grid.Row="2">
+                            <TabItem Header="{Binding InventoryHeader}">
+                                <Grid>
+                                    <TextBlock Text="No inventory details yet. Choose Edit... to add the asset name, owner, location, serial number and more."
+                                               TextWrapping="Wrap" Foreground="{StaticResource TextMutedBrush}" FontSize="12" Margin="4,10"
+                                               Visibility="{Binding HasInventory, Converter={StaticResource InverseBoolToVis}}" />
+                                    <DataGrid ItemsSource="{Binding Inventory}" RowHeight="26"
+                                              Visibility="{Binding HasInventory, Converter={StaticResource BoolToVis}}">
+                                        <DataGrid.Columns>
+                                            <DataGridTextColumn Header="FIELD" Binding="{Binding Label}" Width="130" />
+                                            <DataGridTextColumn Header="VALUE ✎" Binding="{Binding Value}" Width="*" />
+                                            <DataGridTextColumn Header="SET BY" Binding="{Binding SetBy}" Width="120" />
+                                        </DataGrid.Columns>
+                                    </DataGrid>
+                                </Grid>
+                            </TabItem>
                             <TabItem Header="{Binding PortsHeader}">
                                 <DataGrid ItemsSource="{Binding Ports}" RowHeight="26">
                                     <DataGrid.Columns>
@@ -237,7 +330,7 @@
                                     </DataGrid.Columns>
                                 </DataGrid>
                             </TabItem>
-                            <TabItem Header="Identifiers">
+                            <TabItem Header="IDs" ToolTip="Identifiers: every MAC, IP, name and serial seen for this device">
                                 <DataGrid ItemsSource="{Binding Identifiers}" RowHeight="26">
                                     <DataGrid.Columns>
                                         <DataGridTextColumn Header="TYPE" Binding="{Binding Type}" Width="70" />
@@ -247,7 +340,7 @@
                                     </DataGrid.Columns>
                                 </DataGrid>
                             </TabItem>
-                            <TabItem Header="Observations">
+                            <TabItem Header="Observed" ToolTip="Observations: every fact each scan recorded">
                                 <DataGrid ItemsSource="{Binding Observations}" RowHeight="26">
                                     <DataGrid.Columns>
                                         <DataGridTextColumn Header="WHEN" Binding="{Binding When}" Width="110" />
@@ -288,10 +381,14 @@
                 <ColumnDefinition Width="*" />
                 <ColumnDefinition Width="Auto" />
             </Grid.ColumnDefinitions>
-            <TextBlock Text="{Binding StatusText}" Foreground="{StaticResource TextSecondaryBrush}" FontSize="12" TextTrimming="CharacterEllipsis" />
+            <TextBlock Text="{Binding StatusText}" Foreground="{StaticResource TextSecondaryBrush}" FontSize="12" TextTrimming="CharacterEllipsis"
+                       VerticalAlignment="Center" />
             <StackPanel Grid.Column="1" Orientation="Horizontal">
-                <TextBlock Text="{Binding DataFolderText}" Foreground="{StaticResource TextDimBrush}" FontSize="11.5" VerticalAlignment="Center" />
-                <Button Content="Open" Style="{StaticResource LinkButton}" FontSize="11.5" Command="{Binding OpenDataFolderCommand}" />
+                <Button Content="Data folder" Style="{StaticResource LinkButton}" FontSize="11.5" Command="{Binding OpenDataFolderCommand}"
+                        ToolTip="{Binding DataFolderText}" />
+                <TextBlock Text="  ·  " Foreground="{StaticResource TextDimBrush}" FontSize="11.5" VerticalAlignment="Center" />
+                <TextBlock Text="{Binding FooterText}" Foreground="{StaticResource TextDimBrush}" FontSize="11.5" VerticalAlignment="Center" />
+                <Button Content="donkercw.com" Style="{StaticResource LinkButton}" FontSize="11.5" Padding="0,2" Click="OnWebsite" />
             </StackPanel>
         </Grid>
     </Grid>

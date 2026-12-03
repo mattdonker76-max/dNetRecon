@@ -1,0 +1,37 @@
+<Window x:Class="NetRecon.App.Windows.ExportTargetsWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+        xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+        xmlns:vm="clr-namespace:NetRecon.App.ViewModels"
+        mc:Ignorable="d"
+        d:DataContext="{d:DesignInstance vm:ExportTargetsViewModel}"
+        Title="Export scan targets" Icon="/Assets/AppIcon.ico"
+        Width="480" SizeToContent="Height" ResizeMode="NoResize" ShowInTaskbar="False"
+        WindowStartupLocation="CenterOwner"
+        Background="{StaticResource PanelBrush}" Foreground="{StaticResource TextPrimaryBrush}"
+        FontFamily="Segoe UI" TextOptions.TextFormattingMode="Display">
+    <StackPanel Margin="24,20">
+        <TextBlock TextWrapping="Wrap" FontSize="12.5" Foreground="{StaticResource TextSecondaryBrush}" Margin="0,0,0,14"
+                   Text="Writes a plain text file with one IP address per line, for Nessus, ACAS (Tenable.sc), OpenVAS or Qualys. The export is recorded in the database." />
+
+        <TextBlock Text="DEVICES" Style="{StaticResource LabelText}" />
+        <RadioButton Content="{Binding ShownText}" IsChecked="{Binding ShownOnly}" GroupName="scope" Margin="0,2" />
+        <RadioButton Content="{Binding AllText}" IsChecked="{Binding AllDevices}" GroupName="scope" Margin="0,2,0,12" />
+
+        <TextBlock Text="FILTER" Style="{StaticResource LabelText}" />
+        <CheckBox Content="Active devices only (seen in the last 30 days)" IsChecked="{Binding ActiveOnly}" Margin="0,2" />
+        <CheckBox Content="Leave out this PC" IsChecked="{Binding ExcludeThisPc}" Margin="0,2" />
+        <CheckBox Content="Leave out printers" IsChecked="{Binding ExcludePrinters}" Margin="0,2" />
+        <CheckBox Content="Leave out network devices" IsChecked="{Binding ExcludeNetwork}" Margin="0,2" />
+        <CheckBox Content="Leave out devices of unknown role" IsChecked="{Binding ExcludeUnknown}" Margin="0,2,0,12" />
+
+        <TextBlock Text="ALSO WRITE" Style="{StaticResource LabelText}" />
+        <CheckBox Content="A second file of hostnames (helps credentialed scans)" IsChecked="{Binding WriteHostnames}" Margin="0,2,0,18" />
+
+        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+            <Button Content="Cancel" IsCancel="True" />
+            <Button Content="Export..." Style="{StaticResource PrimaryButton}" Margin="8,0,0,0" IsDefault="True" Click="OnExport" />
+        </StackPanel>
+    </StackPanel>
+</Window>

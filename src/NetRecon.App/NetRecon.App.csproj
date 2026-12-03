@@ -20,9 +20,11 @@
     <ApplicationIcon>Assets\AppIcon.ico</ApplicationIcon>
     <ApplicationManifest>app.manifest</ApplicationManifest>
 
-    <Version>0.1.0</Version>
+    <Version>0.2.0</Version>
     <Product>dNetRecon</Product>
     <Company>Donker Cyber Works</Company>
+    <Copyright>© 2026 Donker Cyber Works</Copyright>
+    <Description>dNetRecon - network discovery and device correlation</Description>
 
     <RuntimeIdentifier>win-x64</RuntimeIdentifier>
     <SelfContained>false</SelfContained>
@@ -52,6 +54,9 @@
   <ItemGroup>
     <Resource Include="Assets\AppIcon.ico" />
     <Resource Include="Assets\NavMark.png" />
+    <Resource Include="Assets\Fonts\Tektur-SemiBold.ttf" />
+    <!-- The OFL travels inside the exe with the font; the About window shows it. -->
+    <Resource Include="Assets\Fonts\OFL.txt" />
   </ItemGroup>
 
 </Project>

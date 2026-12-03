@@ -85,14 +85,15 @@ public sealed class Reconciler
 
         _db.Execute("""
             INSERT INTO scan_run (scan_run_id, source_type, tool_version, operator, network, target_scope,
-                                  started_at, completed_at, raw_artifact_ref, raw_artifact_sha256)
-            VALUES ($id, $source, $tool, $op, $net, $scope, $start, $end, $ref, $sha)
+                                  started_at, completed_at, raw_artifact_ref, raw_artifact_sha256, authorization_attested)
+            VALUES ($id, $source, $tool, $op, $net, $scope, $start, $end, $ref, $sha, $auth)
             """, tx,
             ("$id", runId), ("$source", result.Run.SourceType), ("$tool", result.Run.ToolVersion),
             ("$op", operatorName), ("$net", network), ("$scope", result.Run.TargetScope),
             ("$start", Database.Timestamp(result.Run.StartedAt)),
             ("$end", result.Run.CompletedAt is { } end ? Database.Timestamp(end) : null),
-            ("$ref", rawArtifactRef), ("$sha", rawArtifactSha256));
+            ("$ref", rawArtifactRef), ("$sha", rawArtifactSha256),
+            ("$auth", result.Run.AuthorizationAttested ? 1 : 0));
 
         var index = 0;
         foreach (var host in result.Hosts)

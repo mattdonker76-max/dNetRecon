@@ -1,6 +1,7 @@
-﻿using System.Runtime.InteropServices;
 using System.Windows;
-using System.Windows.Interop;
+using System.Windows.Input;
+using NetRecon.App.Services;
+using NetRecon.App.ViewModels;
 
 namespace NetRecon.App;
 
@@ -12,20 +13,27 @@ public partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
-        SourceInitialized += (_, _) => UseDarkTitleBar();
+        DarkTitleBar.Apply(this);
     }
 
-    // DWMWA_USE_IMMERSIVE_DARK_MODE: matches the title bar to the dark theme
-    // on Windows 10 20H1 and later; older builds ignore it harmlessly.
-    private const int DwmUseImmersiveDarkMode = 20;
-
-    [DllImport("dwmapi.dll")]
-    private static extern int DwmSetWindowAttribute(IntPtr hwnd, int attribute, ref int value, int size);
-
-    private void UseDarkTitleBar()
+    private void OnDeviceDoubleClick(object sender, MouseButtonEventArgs e)
     {
-        var hwnd = new WindowInteropHelper(this).Handle;
-        var enabled = 1;
-        _ = DwmSetWindowAttribute(hwnd, DwmUseImmersiveDarkMode, ref enabled, sizeof(int));
+        // Only a double-click on a row edits; a double-click on a header sorts.
+        if (e.OriginalSource is DependencyObject source && FindRow(source) && DataContext is MainViewModel vm
+            && vm.EditDeviceCommand.CanExecute(null))
+            vm.EditDeviceCommand.Execute(null);
     }
+
+    private static bool FindRow(DependencyObject? d)
+    {
+        while (d is not null)
+        {
+            if (d is System.Windows.Controls.DataGridRow)
+                return true;
+            d = System.Windows.Media.VisualTreeHelper.GetParent(d);
+        }
+        return false;
+    }
+
+    private void OnWebsite(object sender, RoutedEventArgs e) => DarkTitleBar.OpenLink("https://donkercw.com");
 }

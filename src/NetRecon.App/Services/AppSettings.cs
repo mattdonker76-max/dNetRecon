@@ -1,4 +1,4 @@
-using System.IO;
+﻿using System.IO;
 using System.Text.Json;
 using Serilog;
 
@@ -15,6 +15,12 @@ public sealed class AppSettings
 
     /// <summary>Whether the built-in sweep also checks common TCP ports.</summary>
     public bool CheckPorts { get; set; } = true;
+
+    /// <summary>The last typed target. The authorization tick is deliberately never saved.</summary>
+    public string? CustomTarget { get; set; }
+
+    /// <summary>Whether the target switch was on "Custom target".</summary>
+    public bool UseCustomTarget { get; set; }
 
     private static readonly JsonSerializerOptions Options = new() { WriteIndented = true };
 

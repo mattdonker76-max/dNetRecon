@@ -56,7 +56,8 @@ public sealed record ScanRunInfo(
     string? ToolVersion,
     string? TargetScope,
     DateTimeOffset StartedAt,
-    DateTimeOffset? CompletedAt);
+    DateTimeOffset? CompletedAt,
+    bool AuthorizationAttested = false);
 
 /// <summary>A record an ingest could not use, and why. Never silently dropped.</summary>
 public sealed record SkippedRecord(string Context, string Reason);

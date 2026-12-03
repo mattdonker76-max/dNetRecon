@@ -9,7 +9,10 @@ That's the question an assessor asks: *"How do you know this asset is still on t
 ## What it does
 
 - **One-click discovery, no install needed.** A built-in ping and ARP sweep of the network you're connected to. ARP also finds devices that ignore ping, such as phones, IoT gadgets and firewalled PCs. It needs no admin rights and no packet driver.
-- **nmap integration.** It imports any `nmap -oX` file, or runs nmap for you if it's installed. nmap is optional; the app works without it.
+- **Typed targets.** Scan a single address, a network (`10.20.0.0/24`) or a range (`10.20.0.1-50`), several at once. Addresses beyond this PC's networks get ping and TCP checks (no MAC addresses).
+- **nmap integration.** It imports any `nmap -oX` file, or runs nmap for you if it's installed, against a connected network or a typed target of up to a /16. nmap is optional; the app works without it.
+- **Inventory editing.** Set the asset name, role, manufacturer, model, serial, owner, location, boundary, end-of-life and the other fields an RMF inventory needs (FedRAMP Integrated Inventory Workbook, NIST SP 800-53 CM-8, the eMASS hardware list). Edits are stored as append-only `manual` observations with who and when, outrank every scanner, show a ✎ marker, and can be reverted. See [docs/inventory-requirements.md](docs/inventory-requirements.md).
+- **Scan-target export.** Hands the discovered addresses to a vulnerability scanner as plain text, one IP per line (Nessus, ACAS / Tenable.sc, OpenVAS, Qualys), with filters and an optional hostname list. Every export is logged with a SHA-256 hash.
 - **Reconciliation engine.** Sightings are matched to known devices by identifier precedence: serial, then MAC, then FQDN, then hostname, then IP. Two different MAC addresses always mean two different devices, so an IP address that DHCP has handed to another machine can never merge them. Matches that hit more than one device are flagged for an analyst.
 - **Auditable decisions.** Every create, attach and ambiguous match writes a `merge_log` row with its reasoning, viewable per device.
 - **Append-only evidence.** Observations are never updated in place. Each scan keeps its raw output (XML or JSON) with a SHA-256 hash.
@@ -20,7 +23,11 @@ That's the question an assessor asks: *"How do you know this asset is still on t
 
 ## Built-in safety limits
 
-The built-in sweep only scans **private (RFC 1918) networks this PC is directly connected to**, up to about 1,000 addresses. Larger networks are narrowed to this PC's /24. It uses ordinary TCP connections only, with no raw packets and no elevation. **Only scan networks you own or are authorized to assess.**
+- The **connected-network** sweep only covers **private (RFC 1918) networks this PC is directly connected to**, up to about 1,000 addresses. Larger networks are narrowed to this PC's /24.
+- A **typed target** may include public addresses only after the operator ticks *"I am authorized to assess this target"*. The box starts unticked every time and clears whenever the target changes, and the attestation is recorded with the scan. Loopback, link-local, multicast and reserved space are always refused. The built-in sweep takes at most 1,024 addresses; nmap up to a /16.
+- The sweep uses ordinary TCP connections only, with no raw packets and no elevation.
+
+**Only scan networks you own or are authorized to assess.**
 
 ## Architecture
 
@@ -41,7 +48,7 @@ The data model is specified in [network-recon-schema-design.md](network-recon-sc
 | UI | WPF (MVVM with CommunityToolkit.Mvvm), DCW dark theme |
 | Storage | SQLite (Microsoft.Data.Sqlite), WAL, schema versioned |
 | Logging | Serilog, daily rolling files in the data folder |
-| Tests | xUnit, 58 tests, about a second to run |
+| Tests | xUnit, 99 tests, about a second to run |
 
 ## Building
 
@@ -55,11 +62,13 @@ tools\publish.ps1                                # build the portable single-fil
 
 ## Roadmap
 
-- **Milestone 2:** freshness window (fresh / stale / missing), scan-over-scan comparison (new, missing, changed), authorized-baseline import with a rogue-device filter, and subnet grouping.
-- **Later:** ACAS/Nessus, AD, DNS and DHCP ingest, and eMASS hardware-list export.
+- **Milestone 2:** freshness window (7 / 30 / 90 days), scan-over-scan comparison (new, missing, changed), authorized-device list with a rogue flag, subnet grouping, and exports: FedRAMP Integrated Inventory Workbook, eMASS hardware and software lists, and reports.
+- **Then:** Wireshark capture import (metadata only), Masscan, DHCP and AD imports, then ACAS / Nessus import with a scan-coverage check (devices discovered but never vulnerability-scanned).
 
 ## Licence
 
 Not yet chosen. All rights reserved until then.
+
+The wordmark is set in [Tektur](https://github.com/hyvyys/Tektur), used under the SIL Open Font License 1.1 (`src/NetRecon.App/Assets/Fonts/OFL.txt`).
 
 Published by Donker Cyber Works.
