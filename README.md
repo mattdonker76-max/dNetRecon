@@ -1,8 +1,14 @@
 # dScout
 
+[![tests](https://github.com/mattdonker76-max/dScout/actions/workflows/tests.yml/badge.svg)](https://github.com/mattdonker76-max/dScout/actions/workflows/tests.yml) [![licence: MIT](https://img.shields.io/badge/licence-MIT-blue)](LICENSE)
+
 **Network discovery and device correlation for Windows 11, built for RMF / ConMon evidence.**
 
 *Formerly named dNetRecon.*
+
+![dScout showing a fictional lab network: 15 devices with freshness counts, a missing workstation, and a new Raspberry Pi flagged as not on the approved device list](docs/screenshot.png)
+
+*The screenshot uses a fictional lab network (10.10.20.0/24).*
 
 Most network scanners just log what they saw. dScout is a **correlation engine**. The same machine shows up in many tools at different times: an nmap scan, a ping/ARP sweep, later ACAS and Active Directory. dScout merges those sightings into **one canonical device record** and keeps a record of *which tool said what, and when*.
 
@@ -80,7 +86,7 @@ etwork-recon-schema-design.md) were written to cover RMF / ConMon inventory need
 
 ## Licence
 
-Not yet chosen. All rights reserved until then.
+[MIT](LICENSE).
 
 The wordmark is set in [Tektur](https://github.com/hyvyys/Tektur), used under the SIL Open Font License 1.1 (`src/NetRecon.App/Assets/Fonts/OFL.txt`).
 

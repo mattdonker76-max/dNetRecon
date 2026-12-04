@@ -250,3 +250,10 @@ Recorded so they are not relitigated by accident. Ask Matt before reversing any 
 - **Subnet grouping** is by /24. It is applied after the window's first layout: grouping set
   earlier leaves WPF DataGrid star columns at zero width.
 - **One copy per data folder** (`SingleInstance.cs`): a second launch brings the first forward.
+
+## 12. Publishing decisions (2026-12-04)
+
+- Licence: **MIT**, copyright Donker Cyber Works (`LICENSE`). Tektur keeps its own OFL licence.
+- CI: `.github/workflows/tests.yml` builds the app and runs the tests on windows-latest for every push to main; the README shows its badge.
+- Releases: the portable `dScout.exe` from `tools/publish.ps1` is attached to a GitHub release per version, with its SHA-256 in the release notes.
+- `docs/screenshot.png` must only ever show fictional lab data (10.10.20.0/24, LAB network), never a real network.
