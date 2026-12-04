@@ -71,6 +71,13 @@ tools\publish.ps1                                # build the portable single-fil
 
 - **Next:** Wireshark capture import (metadata only), Masscan, DHCP and AD imports, then ACAS / Nessus import with a scan-coverage check (devices discovered but never vulnerability-scanned).
 
+## Development history
+
+- **August 2026:** the design came first. The project brief (CLAUDE.md) and the data model (
+etwork-recon-schema-design.md) were written to cover RMF / ConMon inventory needs before any code.
+- **December 2026:** built and published, from milestone 1 (scanning, nmap import, reconciliation) through version 0.3 (freshness, scan comparison, approved-device list, FedRAMP and eMASS exports). The commit history covers all of the code.
+- **3 December 2026:** renamed from dNetRecon to dScout.
+
 ## Licence
 
 Not yet chosen. All rights reserved until then.
