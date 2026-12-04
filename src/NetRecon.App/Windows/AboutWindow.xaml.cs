@@ -23,13 +23,20 @@ public partial class AboutWindow : Window
 
     private void OnNotices(object sender, RoutedEventArgs e)
     {
-        var info = Application.GetResourceStream(new Uri("pack://application:,,,/Assets/Fonts/OFL.txt"));
-        string licence;
-        using (var reader = new StreamReader(info!.Stream))
-            licence = reader.ReadToEnd();
-        MessageBox.Show(this,
-            "The dScout wordmark is set in Tektur, used under the SIL Open Font License 1.1:\n\n" + licence,
-            "Third-party notices", MessageBoxButton.OK, MessageBoxImage.None);
+        // The notices are long (full MIT, Apache-2.0 and OFL texts), so they open in
+        // Notepad from a temporary copy rather than in a message box.
+        var text = ReadResource("Assets/ThirdPartyNotices.txt")
+            + "\r\n\r\n## SIL Open Font License 1.1 (Tektur)\r\n\r\n" + ReadResource("Assets/Fonts/OFL.txt");
+        var path = Path.Combine(Path.GetTempPath(), "dScout-third-party-notices.txt");
+        File.WriteAllText(path, text);
+        System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("notepad.exe", $"\"{path}\"") { UseShellExecute = true });
+    }
+
+    private static string ReadResource(string path)
+    {
+        var info = Application.GetResourceStream(new Uri($"pack://application:,,,/{path}"));
+        using var reader = new StreamReader(info!.Stream);
+        return reader.ReadToEnd();
     }
 }
 

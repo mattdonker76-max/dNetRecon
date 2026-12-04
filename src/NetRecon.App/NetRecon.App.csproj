@@ -1,4 +1,4 @@
-﻿<Project Sdk="Microsoft.NET.Sdk">
+<Project Sdk="Microsoft.NET.Sdk">
 
   <!--
     The WPF desktop app (MVVM). Talks only to Core and Ingest; no business
@@ -57,6 +57,7 @@
     <Resource Include="Assets\Fonts\Tektur-SemiBold.ttf" />
     <!-- The OFL travels inside the exe with the font; the About window shows it. -->
     <Resource Include="Assets\Fonts\OFL.txt" />
+    <Resource Include="..\..\THIRD-PARTY-NOTICES.md" Link="Assets\ThirdPartyNotices.txt" />
   </ItemGroup>
 
 </Project>

@@ -14,6 +14,14 @@ Most network scanners just log what they saw. dScout is a **correlation engine**
 
 That's the question an assessor asks: *"How do you know this asset is still on the boundary, and when was it last confirmed?"* Here the answer comes from the database instead of from memory.
 
+## Getting started
+
+1. Download `dScout.exe` from the [latest release](https://github.com/mattdonker76-max/dScout/releases/latest). It is one portable file: no installer, and no .NET to install. Runs on Windows 10 or 11 (x64).
+2. Put it in a folder you can write to, such as Documents or a USB drive. dScout keeps its database, logs and exports in a `data` folder next to the exe and changes nothing else on the PC.
+3. Double-click it. Until the exe is code-signed, Windows SmartScreen may show "Windows protected your PC": choose **More info**, then **Run anyway**. You can check the download first against the SHA-256 in the release notes (`Get-FileHash dScout.exe` in PowerShell).
+4. Choose **Quick scan** to sweep the network you're connected to. **Only scan networks you own or are authorized to assess.**
+5. Optional: install [nmap](https://nmap.org/download.html) for deeper scans (services and OS detection). dScout finds it automatically.
+
 ## What it does
 
 - **One-click discovery, no install needed.** A built-in ping and ARP sweep of the network you're connected to. ARP also finds devices that ignore ping, such as phones, IoT gadgets and firewalled PCs. It needs no admin rights and no packet driver.
