@@ -34,7 +34,7 @@ public sealed record SweepProgress(string Phase, int Done, int Total);
 [SupportedOSPlatform("windows")]
 public sealed class SweepScanner(OuiDatabase vendors)
 {
-    public const string ToolVersion = "dNetRecon sweep 0.2";
+    public const string ToolVersion = "dScout sweep 0.2";
 
     /// <summary>Common ports that say what a device is. Kept short: this is discovery, not a port scan.</summary>
     public static readonly IReadOnlyDictionary<int, string> CommonPorts = new Dictionary<int, string>

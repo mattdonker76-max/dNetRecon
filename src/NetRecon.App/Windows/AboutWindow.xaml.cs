@@ -28,7 +28,7 @@ public partial class AboutWindow : Window
         using (var reader = new StreamReader(info!.Stream))
             licence = reader.ReadToEnd();
         MessageBox.Show(this,
-            "The dNetRecon wordmark is set in Tektur, used under the SIL Open Font License 1.1:\n\n" + licence,
+            "The dScout wordmark is set in Tektur, used under the SIL Open Font License 1.1:\n\n" + licence,
             "Third-party notices", MessageBoxButton.OK, MessageBoxImage.None);
     }
 }
@@ -40,5 +40,5 @@ public static class AppInfo
     public static string Version { get; } =
         Assembly.GetExecutingAssembly().GetName().Version is { } v ? $"{v.Major}.{v.Minor}.{v.Build}" : "";
 
-    public static string Footer => $"dNetRecon {Version}  ·  © 2026 Donker Cyber Works  ·  ";
+    public static string Footer => $"dScout {Version}  ·  © 2026 Donker Cyber Works  ·  ";
 }

@@ -2,7 +2,7 @@
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:controls="clr-namespace:NetRecon.App.Controls"
-        Title="About dNetRecon" Icon="/Assets/AppIcon.ico"
+        Title="About dScout" Icon="/Assets/AppIcon.ico"
         Width="520" SizeToContent="Height" ResizeMode="NoResize" ShowInTaskbar="False"
         WindowStartupLocation="CenterOwner"
         Background="{StaticResource PanelBrush}" Foreground="{StaticResource TextPrimaryBrush}"
@@ -11,7 +11,7 @@
         <controls:DcwEye ShowEmblem="True" Width="150" Height="150" HorizontalAlignment="Center"
                          AutomationProperties.Name="Donker Cyber Works emblem" />
 
-        <TextBlock Text="dNetRecon" Style="{StaticResource Wordmark}" FontSize="30" HorizontalAlignment="Center" Margin="0,10,0,0" />
+        <TextBlock Text="dScout" Style="{StaticResource Wordmark}" FontSize="30" HorizontalAlignment="Center" Margin="0,10,0,0" />
         <TextBlock Text="BY DONKER CYBER WORKS" Style="{StaticResource Byline}" FontSize="10.5" HorizontalAlignment="Center" Margin="0,2,0,0" />
         <TextBlock x:Name="VersionText" FontSize="12.5" Foreground="{StaticResource TextSecondaryBrush}" HorizontalAlignment="Center" Margin="0,6,0,0" />
 
@@ -41,8 +41,8 @@
             <Button Grid.Row="1" Grid.Column="1" Content="info@donkercw.com" Style="{StaticResource LinkButton}" HorizontalAlignment="Left" Padding="0,3"
                     Click="OnLink" Tag="mailto:info@donkercw.com" />
             <TextBlock Grid.Row="2" Text="Source" Foreground="{StaticResource TextMutedBrush}" />
-            <Button Grid.Row="2" Grid.Column="1" Content="github.com/mattdonker76-max/dNetRecon" Style="{StaticResource LinkButton}"
-                    HorizontalAlignment="Left" Padding="0,3" Click="OnLink" Tag="https://github.com/mattdonker76-max/dNetRecon" />
+            <Button Grid.Row="2" Grid.Column="1" Content="github.com/mattdonker76-max/dScout" Style="{StaticResource LinkButton}"
+                    HorizontalAlignment="Left" Padding="0,3" Click="OnLink" Tag="https://github.com/mattdonker76-max/dScout" />
             <TextBlock Grid.Row="3" Text="Licence" Foreground="{StaticResource TextMutedBrush}" />
             <TextBlock Grid.Row="3" Grid.Column="1" Text="All rights reserved (licence to be announced)" Foreground="{StaticResource TextSecondaryBrush}" />
         </Grid>

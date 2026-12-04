@@ -1,4 +1,4 @@
-# CLAUDE.md — Network Recon Tool
+# CLAUDE.md — dScout (Network Recon Tool)
 
 > Operating brief for Claude Code. Read this fully before writing code. The companion
 > file `network-recon-schema-design.md` (in this repo) is the **authoritative data-model
@@ -168,7 +168,7 @@ don't build them.
 
 Recorded so they are not relitigated by accident. Ask Matt before reversing any of them.
 
-- **Product name: dNetRecon** (exe `dNetRecon.exe`); code projects stay `NetRecon.*`.
+- **Product name: dScout** (exe `dScout.exe`; renamed from dNetRecon on 2026-12-03); code projects, namespaces and the `%LOCALAPPDATA%\NetRecon` data folder stay `NetRecon` so existing databases keep working.
 - **Built-in ping/ARP sweep added as an ingest source** (`NetRecon.Ingest/Sweep`), recorded as
   `source_type = 'arp'`, so the app discovers devices with one click before nmap is installed.
   Guard rails are deliberately not configurable: attached networks only, RFC 1918 only, at most

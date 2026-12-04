@@ -204,9 +204,9 @@ public static class InventoryExports
         table.Theme = XLTableTheme.TableStyleLight9;
         ws.Columns().AdjustToContents(1, Math.Min(r, 200), 8, 60);
         ws.SheetView.FreezeRows(1);
-        wb.Properties.Author = "dNetRecon";
+        wb.Properties.Author = "dScout";
         wb.Properties.Title = $"Integrated Inventory Workbook - {context.Network}";
-        wb.Properties.Comments = $"Generated {context.GeneratedAt.ToLocalTime():yyyy-MM-dd HH:mm} by dNetRecon {context.ProductVersion}";
+        wb.Properties.Comments = $"Generated {context.GeneratedAt.ToLocalTime():yyyy-MM-dd HH:mm} by dScout {context.ProductVersion}";
         wb.SaveAs(path);
     }
 
@@ -358,7 +358,7 @@ public static class InventoryExports
         sb.Append($"""
             <footer>
             <svg width="44" height="22" viewBox="560 596 210 104" role="img" aria-label="Donker Cyber Works eye"><path d="M575 648 C605 597 725 597 755 648 C725 699 605 699 575 648 Z" fill="#0A0A0A"></path><circle cx="665" cy="648" r="30" fill="#FFFFFF"></circle></svg>
-            <div style="flex-grow:1"><div class="brand"><b>dNetRecon</b> {H(context.ProductVersion)} by Donker Cyber Works · <a href="https://donkercw.com">donkercw.com</a></div>
+            <div style="flex-grow:1"><div class="brand"><b>dScout</b> {H(context.ProductVersion)} by Donker Cyber Works · <a href="https://donkercw.com">donkercw.com</a></div>
             <div>Generated {context.GeneratedAt.ToLocalTime():yyyy-MM-dd HH:mm} by {H(context.Operator)} · Network {H(context.Network)} · {H(latestText)}</div></div>
             </footer></body></html>
             """);

@@ -22,7 +22,7 @@ public sealed record ManualValue(string Key, string Value, string? SetBy, DateTi
 /// </remarks>
 public sealed class DeviceEditor(Database db, Func<DateTimeOffset>? now = null)
 {
-    public const string ToolVersion = "dNetRecon editor 0.2";
+    public const string ToolVersion = "dScout editor 0.2";
 
     private readonly Func<DateTimeOffset> _now = now ?? (() => DateTimeOffset.UtcNow);
 

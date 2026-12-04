@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <assembly manifestVersion="1.0" xmlns="urn:schemas-microsoft-com:asm.v1">
-  <assemblyIdentity version="1.0.0.0" name="dNetRecon" />
+  <assemblyIdentity version="1.0.0.0" name="dScout" />
 
   <!-- Per-monitor DPI awareness, so text stays crisp and mouse input lands
        correctly on scaled and mixed-DPI displays. -->

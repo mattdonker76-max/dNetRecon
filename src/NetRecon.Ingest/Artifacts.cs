@@ -46,7 +46,7 @@ public static class Artifacts
     public static async Task<OuiDatabase> DownloadOuiAsync(string destination, CancellationToken ct)
     {
         using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(60) };
-        http.DefaultRequestHeaders.UserAgent.ParseAdd("dNetRecon/0.1");
+        http.DefaultRequestHeaders.UserAgent.ParseAdd("dScout/0.1");
 
         var temp = destination + ".download";
         await using (var source = await http.GetStreamAsync(OuiDatabase.DownloadUrl, ct))

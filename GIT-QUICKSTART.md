@@ -1,4 +1,4 @@
-# Git Quickstart — Network Recon Tool
+# Git Quickstart — dScout
 
 A practical cheat sheet for this project. Claude Code does most commits for you; this
 covers the one-time setup, how to review its work, and how to undo anything.
@@ -27,7 +27,7 @@ git config --global user.email "info@donkercw.com"
 ## 1. Initialize the repo (once, in the project folder)
 
 ```
-cd "C:\_CybersecurityApps\Network Recon"
+cd "C:\_CybersecurityApps\dScout"
 git init
 git add .
 git commit -m "Initial commit: project brief, schema design, gitignore, nmap fixture"

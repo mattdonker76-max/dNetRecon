@@ -1,15 +1,15 @@
 # Inventory requirements: what a full inventory capture must record
 
-Research behind dNetRecon's device fields and exports, gathered 2026-12-02 from the primary
+Research behind dScout's device fields and exports, gathered 2026-12-02 from the primary
 sources listed at the end. Use this file when deciding whether a field belongs in the inventory
 and what to call it.
 
 ## 1. FedRAMP Integrated Inventory Workbook (SSP Appendix M)
 
-The official template's inventory sheet has 25 columns. dNetRecon's FedRAMP export (milestone 2)
+The official template's inventory sheet has 25 columns. dScout's FedRAMP export (milestone 2)
 fills them in this order:
 
-| # | Column | dNetRecon source |
+| # | Column | dScout source |
 |---|---|---|
 | 1 | Unique Asset Identifier | Asset name, else FQDN, else IP (device_id kept internally) |
 | 2 | IPv4 or IPv6 Address | best_primary_ip |
@@ -56,9 +56,9 @@ IPv6)**. Hardware specifications include **date of receipt, cost, model, serial 
 manufacturer, supplier information, component type and physical location**. Preventing duplicate
 accounting "necessitates use of a unique identifier for each component."
 
-Enhancements and how dNetRecon meets them:
+Enhancements and how dScout meets them:
 
-| Enhancement | Meaning | dNetRecon |
+| Enhancement | Meaning | dScout |
 |---|---|---|
 | CM-8(1) | Update on installation and removal | Rescans; new and missing highlighting (milestone 2) |
 | CM-8(2) | Automated maintenance | Scans and imports reconcile automatically |
@@ -88,7 +88,7 @@ device is authorized**; and **status** (authorized, expired, pending approval, m
 first authorized, date of most recent authorization and date authorization revoked.
 
 Discovery methods it lists: passive listening, active IP range scanning, mining DHCP logs and
-switch tables, and network access control. dNetRecon covers active scanning now and passive
+switch tables, and network access control. dScout covers active scanning now and passive
 listening with capture import (planned), with DHCP import later.
 
 ## 4. CISA BOD 23-01 (federal civilian agencies)
@@ -104,7 +104,7 @@ kept in the git-ignored `local-only/`). Each is one sheet holding an Excel table
 
 ### Hardware list (sheet "HW Baseline", 21 columns)
 
-| # | Column | dNetRecon source |
+| # | Column | dScout source |
 |---|---|---|
 | 1 | # | device_id (a GUID, as the sample uses) |
 | 2 | Component Type | Role / function (e.g. "DNS Server (Primary)") |
@@ -143,7 +143,7 @@ exists, the export writes one row per distinct operating system found (vendor, n
 from nmap's OS/CPE match, Parent System and Network from the device's boundary and network) and
 leaves the licensing columns blank for the owner to fill in.
 
-## 6. Resulting dNetRecon device fields
+## 6. Resulting dScout device fields
 
 | Group | Fields |
 |---|---|

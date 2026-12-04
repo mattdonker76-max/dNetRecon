@@ -15,16 +15,16 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <UseWPF>true</UseWPF>
 
-    <AssemblyName>dNetRecon</AssemblyName>
+    <AssemblyName>dScout</AssemblyName>
     <RootNamespace>NetRecon.App</RootNamespace>
     <ApplicationIcon>Assets\AppIcon.ico</ApplicationIcon>
     <ApplicationManifest>app.manifest</ApplicationManifest>
 
     <Version>0.3.0</Version>
-    <Product>dNetRecon</Product>
+    <Product>dScout</Product>
     <Company>Donker Cyber Works</Company>
     <Copyright>© 2026 Donker Cyber Works</Copyright>
-    <Description>dNetRecon - network discovery and device correlation</Description>
+    <Description>dScout - network discovery and device correlation</Description>
 
     <RuntimeIdentifier>win-x64</RuntimeIdentifier>
     <SelfContained>false</SelfContained>

@@ -1,6 +1,6 @@
 <#
 .SYNOPSIS
-    Builds the portable single-file dNetRecon.exe (CLAUDE.md section 3).
+    Builds the portable single-file dScout.exe (CLAUDE.md section 3).
 
 .DESCRIPTION
     Self-contained: runs on a clean Windows 10/11 x64 machine with no .NET
@@ -22,7 +22,7 @@ dotnet publish "$root\src\NetRecon.App\NetRecon.App.csproj" `
     -o "$root\publish" --nologo
 if ($LASTEXITCODE -ne 0) { throw "Publish failed." }
 
-$exe = Get-Item "$root\publish\dNetRecon.exe"
+$exe = Get-Item "$root\publish\dScout.exe"
 $hash = (Get-FileHash $exe -Algorithm SHA256).Hash.ToLowerInvariant()
 "Published $($exe.FullName) ($([math]::Round($exe.Length / 1MB, 1)) MB)"
 "SHA-256: $hash"

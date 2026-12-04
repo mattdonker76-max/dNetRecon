@@ -29,7 +29,7 @@ internal sealed class SingleInstance : IDisposable
     public static SingleInstance? TryAcquire(string dataRoot, Action showWindow)
     {
         var hash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(dataRoot.ToUpperInvariant())))[..16];
-        var name = $@"Local\dNetRecon-{hash}";
+        var name = $@"Local\dScout-{hash}";
 
         var mutex = new Mutex(initiallyOwned: true, name, out var createdNew);
         if (!createdNew)

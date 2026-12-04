@@ -1,8 +1,10 @@
-# dNetRecon
+# dScout
 
 **Network discovery and device correlation for Windows 11, built for RMF / ConMon evidence.**
 
-Most network scanners just log what they saw. dNetRecon is a **correlation engine**. The same machine shows up in many tools at different times: an nmap scan, a ping/ARP sweep, later ACAS and Active Directory. dNetRecon merges those sightings into **one canonical device record** and keeps a record of *which tool said what, and when*.
+*Formerly named dNetRecon.*
+
+Most network scanners just log what they saw. dScout is a **correlation engine**. The same machine shows up in many tools at different times: an nmap scan, a ping/ARP sweep, later ACAS and Active Directory. dScout merges those sightings into **one canonical device record** and keeps a record of *which tool said what, and when*.
 
 That's the question an assessor asks: *"How do you know this asset is still on the boundary, and when was it last confirmed?"* Here the answer comes from the database instead of from memory.
 
